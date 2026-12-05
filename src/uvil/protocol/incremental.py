@@ -33,13 +33,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..artifacts import Run, Verdict, artifact_id
+from ..adapters.smt.encode import OpaqueTermError
+from ..adapters.smt.roundtrip import roundtrip_validate
+from ..artifacts import Run, Translation, Verdict, artifact_id, sha256_hex
 from ..artifacts.obligation import Obligation
 from ..artifacts.run import ToolDescriptor
+from ..artifacts.translation import Residuals
 from ..check.core import CheckResult, SmtBackend, check, record
 from ..ledger import Ledger
 from ..store import ContentStore, merkle_root
-from ..store.identity import obligation_identity
+from ..store.identity import obligation_identity_for
 from .cache import VerdictCache
 
 CACHE_FILENAME = "verdict-cache.json"
@@ -57,13 +60,7 @@ class IncrementalResult:
 
 def obligation_cache_identity(obl: Obligation) -> str:
     """The cache identity of an obligation artifact (M0 identity tuple + sequent)."""
-    return obligation_identity(
-        spec=obl.spec_ref,
-        semantics_model=obl.semantics_model,
-        program_fragment=obl.program_ref,
-        profile_version=obl.target_profile.rsplit("@", 1)[-1],
-        sequent=obl.sequent,
-    )
+    return obligation_identity_for(obl)
 
 
 def _merkle_diff(old: set[str], new: set[str]) -> dict[str, object]:
@@ -93,22 +90,47 @@ def check_incremental(
     engine = SmtBackend(backend)
     cache = VerdictCache(store.root / CACHE_FILENAME)
 
-    identities = {artifact_id(obl): obligation_cache_identity(obl) for obl in obligations}
-    by_ref = {artifact_id(obl): obl for obl in obligations}
+    # Preserve exact submission order and duplicate positions (R3).
+    refs_in_order = [artifact_id(obl) for obl in obligations]
+    identities_in_order = [obligation_cache_identity(obl) for obl in obligations]
     old_known = cache.known_identities(incremental_since)  # pre-run state, pre-update
 
     reused_refs: list[str] = []
     miss_refs: list[str] = []
-    for ref, ident in identities.items():
-        entry = cache.get(ident, backend, engine.version)
+    misses: list[Obligation] = []
+    is_hit: list[bool] = []
+    for obl, ref, ident in zip(obligations, refs_in_order, identities_in_order, strict=True):
+        entry = cache.get(ident, backend, engine.version, discipline=discipline)
         if entry is not None and (
             incremental_since is None or entry.ledger_seq <= incremental_since
         ):
             reused_refs.append(ref)
+            is_hit.append(True)
         else:
             miss_refs.append(ref)
+            misses.append(obl)
+            is_hit.append(False)
 
-    misses = [by_ref[ref] for ref in miss_refs]
+    hit_translations: list[Translation] = []
+    if discipline == "roundtrip":
+        for obl, hit in zip(obligations, is_hit, strict=True):
+            if not hit:
+                continue
+            try:
+                hit_translations.append(roundtrip_validate(obl).translation)
+            except (OpaqueTermError, ValueError) as e:
+                hit_translations.append(
+                    Translation(
+                        source_artifact=artifact_id(obl),
+                        target_artifact=f"roundtrip-error:{sha256_hex(str(e).encode('utf-8'))}",
+                        source_kind="obligation",
+                        target_kind="smt-lib2-assertions",
+                        soundness_discipline="lossy",
+                        residuals=Residuals(dropped_fragments=[str(e)]),
+                        notes="round-trip validation could not run",
+                    )
+                )
+
     if misses:
         fresh = check(misses, backend=backend, timeout_ms=timeout_ms, discipline=discipline)
         fresh_run = fresh.run
@@ -119,29 +141,29 @@ def check_incremental(
         fresh_run = None
         fresh_config = {"backend": backend, "timeout_ms": timeout_ms, "discipline": discipline}
 
-    # Merge: submission order; hits are marked cached (no solver call, no timing).
+    # Merge strictly in input submission order; hits carry time_ms=None.
     verdicts: list[Verdict] = []
-    merged_status: dict[str, str] = {}
-    for ref in identities:
-        if ref in reused_refs:
+    out_obligations: list[Obligation] = []
+    fresh_iter = iter(fresh_run.verdicts) if fresh_run is not None else iter(())
+    fresh_obl_iter = iter(fresh.obligations)
+    for obl, ref, hit in zip(obligations, refs_in_order, is_hit, strict=True):
+        if hit:
             verdicts.append(Verdict(obligation_ref=ref, status="discharged", time_ms=None))
-            merged_status[ref] = "discharged"
-    if fresh_run is not None:
-        for verdict in fresh_run.verdicts:
-            verdicts.append(verdict)
-            merged_status[verdict.obligation_ref] = verdict.status
+            out_obligations.append(obl.model_copy(update={"status": "discharged"}))
+        else:
+            verdicts.append(next(fresh_iter))
+            out_obligations.append(next(fresh_obl_iter))
+
     run = Run(
         tool=ToolDescriptor(name=backend, version=engine.version, flags=[]),
         config={**fresh_config, "incremental": True, "cached": reused_refs},
         verdicts=verdicts,
     )
     result = CheckResult(
-        obligations=[
-            by_ref[ref].model_copy(update={"status": merged_status[ref]}) for ref in identities
-        ],
+        obligations=out_obligations,
         counterexamples=fresh.counterexamples,
         diagnostics=fresh.diagnostics,
-        translations=fresh.translations,
+        translations=[*hit_translations, *fresh.translations],
         run=run,
     )
 
@@ -150,21 +172,30 @@ def check_incremental(
     record(result, store, ledger)
     seq = ledger.entries()[-1].seq
     run_ref = artifact_id(run)
-    for ref in miss_refs:
-        if merged_status[ref] == "discharged":
+    for _obl, ref, ident, hit in zip(
+        obligations, refs_in_order, identities_in_order, is_hit, strict=True
+    ):
+        if hit:
+            continue
+        fresh_verdict = next(
+            (v for v in (fresh_run.verdicts if fresh_run else []) if v.obligation_ref == ref),
+            None,
+        )
+        if fresh_verdict is not None and fresh_verdict.status == "discharged":
             cache.put(
-                identities[ref],
+                ident,
                 backend,
                 engine.version,
                 obligation_ref=ref,
                 run_ref=run_ref,
                 ledger_seq=seq,
                 status="discharged",
+                discipline=discipline,
             )
 
     return IncrementalResult(
         result=result,
         reused=reused_refs,
         recomputed=miss_refs,
-        merkle=_merkle_diff(old_known, set(identities.values())),
+        merkle=_merkle_diff(old_known, set(identities_in_order)),
     )

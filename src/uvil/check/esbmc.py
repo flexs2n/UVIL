@@ -82,7 +82,9 @@ def check_esbmc(
     flags = ["--generate-json-report", *(["--multi-property"] if multi_property else [])]
 
     for harness in harnesses:
-        verdict = backend.run_source(harness.source, harness.filename, timeout_s=timeout_s)
+        verdict = backend.run_source(
+            harness.source, harness.filename, timeout_s=timeout_s, multi_property=multi_property
+        )
         status = esbmc_status(verdict)
         if verdict.status == "violated" and verdict.report_json is None:
             # a violation with no machine-readable report: fail loud (R3), not

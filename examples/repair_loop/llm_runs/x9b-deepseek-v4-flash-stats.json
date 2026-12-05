@@ -1,0 +1,147 @@
+{
+  "entries_per_run": 30,
+  "families": {
+    "parse-call": {
+      "between_item_var": 0.3,
+      "ci95": [
+        0.1176,
+        0.7693
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.1176,
+        0.7693
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 0.4,
+      "se": 0.2449,
+      "successes": 2,
+      "wilson95": [
+        0.1176,
+        0.7693
+      ],
+      "within_item_var": 0.0
+    },
+    "parse-if": {
+      "between_item_var": 0.2,
+      "ci95": [
+        0.3755,
+        0.9638
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.3755,
+        0.9638
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 0.8,
+      "se": 0.2,
+      "successes": 4,
+      "wilson95": [
+        0.3755,
+        0.9638
+      ],
+      "within_item_var": 0.0
+    },
+    "parse-type": {
+      "between_item_var": 0.2,
+      "ci95": [
+        0.3755,
+        0.9638
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.3755,
+        0.9638
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 0.8,
+      "se": 0.2,
+      "successes": 4,
+      "wilson95": [
+        0.3755,
+        0.9638
+      ],
+      "within_item_var": 0.0
+    },
+    "parse-uninterp": {
+      "between_item_var": 0.0,
+      "ci95": [
+        0.5655,
+        1.0
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.5655,
+        1.0
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 1.0,
+      "se": 0.0,
+      "successes": 5,
+      "wilson95": [
+        0.5655,
+        1.0
+      ],
+      "within_item_var": 0.0
+    },
+    "wrong-constant": {
+      "between_item_var": 0.17778,
+      "ci95": [
+        0.4902,
+        0.9433
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.4902,
+        0.9433
+      ],
+      "n_items": 10,
+      "n_tries": 10,
+      "rate": 0.8,
+      "se": 0.1333,
+      "successes": 8,
+      "wilson95": [
+        0.4902,
+        0.9433
+      ],
+      "within_item_var": 0.0
+    }
+  },
+  "flip": {
+    "flip_uids": [],
+    "n_flip_entries": 0,
+    "n_stable_entries": 30
+  },
+  "missing_entries": {},
+  "n_runs": 1,
+  "overall": {
+    "between_item_var": 0.18506,
+    "ci95": [
+      0.5907,
+      0.8821
+    ],
+    "ci_method": "item-wilson95",
+    "item_wilson95": [
+      0.5907,
+      0.8821
+    ],
+    "n_items": 30,
+    "n_tries": 30,
+    "rate": 0.7667,
+    "se": 0.0785,
+    "successes": 23,
+    "wilson95": [
+      0.5907,
+      0.8821
+    ],
+    "within_item_var": 0.0
+  },
+  "runs": [
+    "x9b-deepseek-v4-flash.jsonl"
+  ]
+}

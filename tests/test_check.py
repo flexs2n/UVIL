@@ -138,9 +138,21 @@ def test_record_stores_artifacts_and_appends_g1(tmp_path) -> None:
     assert entry.attestation is not None
     assert entry.attestation.tool == "z3"
     assert entry.attestation.version == "5.1.0"
-    assert entry.attestation.kernel_hash is not None
+    # ADR 0006/0010: uncertified solver verdicts carry no kernel_hash
+    assert entry.attestation.kernel_hash is None
     assert "no certificates" in (entry.attestation.detail or "")
     assert ledger.verify() == []
+
+
+def test_record_zero_decided_appends_g0(tmp_path) -> None:
+    result = check([_opaque_goal()], backend="z3")
+    store = ContentStore(tmp_path / "store")
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    record(result, store, ledger)
+    (entry,) = ledger.entries()
+    assert entry.guarantee_class == "G0"
+    assert entry.attestation is not None
+    assert entry.attestation.kernel_hash is None
 
 
 def test_record_rejects_runless_result(tmp_path) -> None:

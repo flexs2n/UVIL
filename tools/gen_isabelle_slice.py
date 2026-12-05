@@ -153,12 +153,16 @@ def attest_slice(entries: list[SliceEntry]) -> list[SliceEntry]:
     if not entries:
         return entries
     backend = IsabelleBackend()
+    renderable = [i for i, e in enumerate(entries) if e.theorem is not None]
+    theorems = [entries[i].theorem for i in renderable if entries[i].theorem is not None]
+    verdicts = backend.check_batch(theorems) if theorems else []
+    verdict_by_idx = dict(zip(renderable, verdicts, strict=True))
     attested: list[SliceEntry] = []
-    for entry in entries:
+    for i, entry in enumerate(entries):
         if entry.theorem is None:
             attested.append(entry)
             continue
-        verdict = backend.check_batch([entry.theorem])[0]
+        verdict = verdict_by_idx[i]
         if verdict.status == "attested":
             attested.append(
                 SliceEntry(

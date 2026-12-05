@@ -21,8 +21,13 @@ CVC5_ENV_VAR = "UVIL_CVC5"
 
 # Hard pin per docs/decisions/0002-tool-pinning.md (z3-solver pip wheel).
 PINNED_Z3 = "5.1.0"
+PINNED_CVC5 = "1.2.1"
 
 VerdictStatus = Literal["unsat", "sat", "unknown", "timeout"]
+
+
+class Cvc5VersionMismatch(RuntimeError):
+    """A present-but-unpinned cvc5 binary - hard error, never a warning."""
 
 
 @dataclass(frozen=True)
@@ -116,34 +121,73 @@ class Cvc5Backend:
                 f"cvc5 backend is optional: set {CVC5_ENV_VAR} to a pinned cvc5 binary"
             )
         self.executable = resolved
+        self.cvc5_version = self._verify_version()
+
+    def _verify_version(self) -> str:
+        proc = subprocess.run(
+            [self.executable, "--version"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+        for token in (proc.stdout + proc.stderr).split():
+            if token and token[0].isdigit():
+                if token != PINNED_CVC5:
+                    raise Cvc5VersionMismatch(
+                        f"cvc5 {token} is installed but the pin requires {PINNED_CVC5} "
+                        "(docs/decisions/0002-tool-pinning.md)"
+                    )
+                return token
+        raise Cvc5VersionMismatch(
+            f"cannot determine cvc5 version from: {(proc.stdout + proc.stderr)!r}"
+        )
 
     def version(self) -> str:
-        proc = subprocess.run(
-            [self.executable, "--version"], capture_output=True, text=True, check=False
-        )
-        for token in proc.stdout.split():
-            if token[0].isdigit():
-                return token
-        raise RuntimeError(f"cannot parse cvc5 version from: {proc.stdout!r}")
+        return self.cvc5_version
 
     def run(self, script: str, solver_ms: int | None = None) -> SmtVerdict:
         import time
 
         args = [self.executable, "--produce-models", "--force-logic=ALL"]
+        timeout_s: float | None = None
         if solver_ms is not None:
             args.append(f"--tlimit={solver_ms}")
+            timeout_s = max(5.0, (solver_ms / 1000.0) + 5.0)
         with tempfile.NamedTemporaryFile("w", suffix=".smt2", delete=False, encoding="utf-8") as f:
             f.write(script)
             path = Path(f.name)
         try:
             start = time.perf_counter()
-            proc = subprocess.run([*args, str(path)], capture_output=True, text=True, check=False)
+            try:
+                proc = subprocess.run(
+                    [*args, str(path)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=timeout_s,
+                )
+            except subprocess.TimeoutExpired:
+                return SmtVerdict(
+                    status="timeout",
+                    model=None,
+                    solver_version=self.cvc5_version,
+                    time_ms=int((time.perf_counter() - start) * 1000),
+                )
             elapsed_ms = int((time.perf_counter() - start) * 1000)
         finally:
             path.unlink(missing_ok=True)
-        return self._parse_output(proc.stdout, elapsed_ms)
+        combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        return self._parse_output(combined, elapsed_ms)
 
     def _parse_output(self, output: str, elapsed_ms: int) -> SmtVerdict:
+        if "timeout" in output.lower() or "interrupted" in output.lower():
+            return SmtVerdict(
+                status="timeout",
+                model=None,
+                solver_version=self.cvc5_version,
+                time_ms=elapsed_ms,
+            )
         lines = [
             ln.strip() for ln in output.splitlines() if ln.strip() and not ln.startswith("cvc5")
         ]
@@ -152,11 +196,14 @@ class Cvc5Backend:
                 status: VerdictStatus = line  # type: ignore[assignment]
                 model = self._extract_model(lines[i + 1 :]) if line == "sat" else None
                 return SmtVerdict(
-                    status=status, model=model, solver_version=self.version(), time_ms=elapsed_ms
+                    status=status,
+                    model=model,
+                    solver_version=self.cvc5_version,
+                    time_ms=elapsed_ms,
                 )
         # no verdict line at all: treat as unknown, never as success
         return SmtVerdict(
-            status="unknown", model=None, solver_version=self.version(), time_ms=elapsed_ms
+            status="unknown", model=None, solver_version=self.cvc5_version, time_ms=elapsed_ms
         )
 
     @staticmethod

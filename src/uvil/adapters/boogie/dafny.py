@@ -34,16 +34,20 @@ PINNED_DAFNY = "4.9.0"
 
 # Lines of the printed Boogie program carrying Dafny memory-model boilerplate
 # (subset-foreign symbols; user identifiers never contain `$`).
+# Use exact Dafny-boilerplate forms rather than bare substrings like "alloc" or
+# "forall" so user assertions mentioning e.g. `alloc_size` or user `forall`
+# are NEVER silently dropped (S9).
 _MODEL_SYMBOLS = (
     "$Heap",
+    "$PreLoopHeap",
     "$FunctionContextHeight",
     "$_ModifiesFrame",
     "$_reverifyPost",
     "$Unbox",
-    "read(",
-    "alloc",
-    "lambda",
-    "forall",
+    "read($",
+    ", alloc)",
+    "(lambda $",
+    "(forall $",
 )
 
 
@@ -105,7 +109,7 @@ class DafnyFrontend:
     def version(self) -> str:
         if not self.available():
             raise DafnyNotInstalled(self.executable)
-        return parse_dafny_version(self._run(["--version"]))
+        return check_dafny_version(self._run(["--version"]))
 
     def translate(self, dfy_path: Path) -> str:
         """Dafny source -> verbatim Boogie text (raises DafnyNotInstalled /
@@ -174,7 +178,7 @@ def subset_slice(boogie_text: str) -> tuple[str, int]:
             else:
                 dropped += 1
         out.append("}")
-    sliced = "\n".join(_normalize(ln) for ln in out)
+    sliced = _rename_dafny_identifiers("\n".join(_normalize(ln) for ln in out))
     return sliced, dropped
 
 
@@ -192,9 +196,21 @@ def _rehead(line: str) -> str:
     return f"procedure {m.group('attrs')}{mangled}(" + line[m.end() :]
 
 
-def _rename_dafny_identifiers(line: str) -> str:
-    """Dafny's `#<n>` uniquification suffixes -> `_<n>` (injective rename)."""
-    return _HASH_SUFFIX.sub(r"_\1", line)
+def _rename_dafny_identifiers(text: str) -> str:
+    """Dafny's `#<n>` uniquification suffixes -> `_<n>` (injective rename;
+    fail loud if `<name>_<n>` already exists as an identifier in `text`)."""
+    existing = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_']*\b", text))
+    for m in _HASH_SUFFIX.finditer(text):
+        # Find the full identifier prefix before `#<n>`
+        start = m.start()
+        while start > 0 and (text[start - 1].isalnum() or text[start - 1] in "_$'"):
+            start -= 1
+        candidate = f"{text[start : m.start()]}_{m.group(1)}"
+        if candidate in existing:
+            raise DafnyTranslateError(
+                f"identifier collision during `#` normalization: {candidate!r} already exists"
+            )
+    return _HASH_SUFFIX.sub(r"_\1", text)
 
 
 # `// ----- assignment statement ----- C:\...\vec_push.dfy(8,8)` — the absolute
@@ -204,7 +220,7 @@ _LOCATION_COMMENT = re.compile(r"^(?P<indent>\s*//\s*-----[^-]+-----)\s+\S+\(\d+
 
 
 def _normalize(line: str) -> str:
-    stripped = _LOCATION_COMMENT.sub(r"\g<indent>", _rename_dafny_identifiers(line))
+    stripped = _LOCATION_COMMENT.sub(r"\g<indent>", line)
     return stripped
 
 

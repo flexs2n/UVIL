@@ -31,7 +31,7 @@ from uvil.adapters.lean.backend import kernel_hash  # noqa: E402
 from uvil.adapters.smt.backends import SmtProcessError, verdict_status  # noqa: E402
 from uvil.adapters.smt.encode import OpaqueTermError  # noqa: E402
 from uvil.check.core import SmtBackend  # noqa: E402
-from uvil.store import obligation_identity  # noqa: E402
+from uvil.store import obligation_identity_for  # noqa: E402
 
 EXTERNAL_DIR = REPO_ROOT / "corpora" / "external"
 UPSTREAM_DIR = EXTERNAL_DIR / "upstream"
@@ -48,13 +48,8 @@ def _import(path: Path):
 
 
 def _identity(proc_name: str, fragment: str, obl) -> str:
-    return obligation_identity(
-        spec=obl.spec_ref,
-        semantics_model=obl.semantics_model,
-        program_fragment=fragment or proc_name,
-        profile_version=obl.target_profile.rsplit("@", 1)[-1],
-        sequent=obl.sequent,
-    )
+    del proc_name, fragment
+    return obligation_identity_for(obl)
 
 
 def test_provenance_pins_upstream() -> None:

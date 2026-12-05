@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import random
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,7 +35,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 from uvil.adapters.boogie.lower import ImportResult, import_module  # noqa: E402
 from uvil.adapters.smt.backends import verdict_status  # noqa: E402
 from uvil.check.core import SmtBackend  # noqa: E402
-from uvil.store import obligation_identity  # noqa: E402
+from uvil.store import obligation_identity_for  # noqa: E402
 
 CORPUS_DIR = REPO_ROOT / "corpora" / "boogie"
 GENERATED_DIR = CORPUS_DIR / "generated"
@@ -60,14 +61,73 @@ def _procedure(name: str, params: str, requires: list[str], body_assert: str) ->
     return f"procedure {name}({params})\n{reqs}{{\n  assert {body_assert};\n}}\n"
 
 
-def build_generated_programs() -> list[CorpusProgram]:
-    """Families x deterministic instantiations (seeded literal pools)."""
+def build_bounded_quant_programs(rng: random.Random) -> list[CorpusProgram]:
+    """The C3 bounded-quantifier family (ADR 0012 §5; X20) - constant-bounded
+    `forall` over Int ranges in goal/hypothesis positions, designed verdicts."""
+    programs: list[CorpusProgram] = []
+    for n in range(10):
+        # goal position: discharged (every i in [0,5) satisfies i + x >= x)
+        programs.append(
+            CorpusProgram(
+                f"gen_bquant_goal_{n:03d}",
+                _procedure(
+                    "p",
+                    "x: int",
+                    [f"x >= {n}"],
+                    f"forall i: int :: 0 <= i && i < 5 ==> x + i >= x",
+                ),
+                family="bounded-quant",
+                expected="discharged",
+            )
+        )
+        # hypothesis position: the range pins x >= 0..3 -> the assert follows
+        programs.append(
+            CorpusProgram(
+                f"gen_bquant_hyp_{n:03d}",
+                _procedure(
+                    "p",
+                    "x: int",
+                    ["forall i: int :: 0 <= i && i < 4 ==> x >= i"],
+                    "x >= 3",
+                ),
+                family="bounded-quant",
+                expected="discharged",
+            )
+        )
+        # refutable: i = 0 witnesses the negation
+        programs.append(
+            CorpusProgram(
+                f"gen_bquant_refut_{n:03d}",
+                _procedure(
+                    "p",
+                    "x: int",
+                    [f"x >= {n}"],
+                    "forall i: int :: 0 <= i && i < 5 ==> i > 0",
+                ),
+                family="bounded-quant",
+                expected="refuted",
+            )
+        )
+    del rng
+    return programs
+
+
+def build_generated_programs(scale: int = 1, fragment_ext: bool = False) -> list[CorpusProgram]:
+    """Families x deterministic instantiations (seeded literal pools).
+
+    `scale` multiplies every family's instantiation count (X17's scaling
+    knob): the first `base` instantiations of each family are byte-identical
+    to the scale-1 corpus (same seed, same rng draws), so a scaled corpus is
+    a strict superset of the committed one."""
+    if scale < 1:
+        raise SystemExit(f"scale must be >= 1, got {scale}")
     rng = random.Random(SEED)
     programs: list[CorpusProgram] = []
 
     def triple(count: int, lo: int, hi: int) -> list[tuple[int, int, int]]:
         return [
-            (rng.randint(lo, hi), rng.randint(lo, hi), rng.randint(lo, hi)) for _ in range(count)
+            (rng.randint(lo, hi), rng.randint(lo, hi), rng.randint(lo, hi))
+            for _ in range(count * scale)
         ]
 
     # 1. arithmetic commutativity, anchored by a bound literal
@@ -276,6 +336,9 @@ def build_generated_programs() -> list[CorpusProgram]:
             )
         )
 
+    if fragment_ext:
+        programs.extend(build_bounded_quant_programs(rng))
+
     # 15. observed + slow: Fermat n=5 shape (valid but never decidable fast);
     # z3 must prove unsatisfiability of x^5+y^5==z^5 over positive ints
     programs.append(
@@ -325,13 +388,8 @@ CURATED: dict[str, dict[str, object]] = {
 
 def identity_of(proc, obl) -> str:
     """The identity of one obligation within its procedure."""
-    return obligation_identity(
-        spec=obl.spec_ref,
-        semantics_model=obl.semantics_model,
-        program_fragment=proc.program.fragment or proc.name,
-        profile_version=obl.target_profile.rsplit("@", 1)[-1],
-        sequent=obl.sequent,
-    )
+    del proc
+    return obligation_identity_for(obl)
 
 
 def identities_for(result: ImportResult) -> dict[str, str]:
@@ -360,7 +418,8 @@ def check_designed(name: str, designed: str, statuses: set[str]) -> None:
 
 def observe(program: CorpusProgram) -> dict[str, str]:
     """Run z3 on every obligation; returns identity -> observed I4 status."""
-    result = import_module(program.source, f"{program.name}.bpl")
+    fname = program.name if program.name.endswith(".bpl") else f"{program.name}.bpl"
+    result = import_module(program.source, fname)
     assert result.ok, [d.native_message for d in result.diagnostics]
     engine = SmtBackend("z3")
     return {
@@ -378,12 +437,12 @@ def observe(program: CorpusProgram) -> dict[str, str]:
     }
 
 
-def generate(target_dir: Path) -> dict[str, object]:
+def generate(target_dir: Path, scale: int = 1, fragment_ext: bool = False) -> dict[str, object]:
     """Deterministically (re)build generated programs + expected.json content."""
     expected: dict[str, dict[str, str]] = {}
     generated_dir = target_dir / "generated"
     generated_dir.mkdir(parents=True, exist_ok=True)
-    programs = build_generated_programs()
+    programs = build_generated_programs(scale, fragment_ext=fragment_ext)
     current_names = {f"{p.name}.bpl" for p in programs}
 
     # idempotency: stale files from earlier seeds must not survive regeneration
@@ -435,32 +494,89 @@ def generate(target_dir: Path) -> dict[str, object]:
                 "proc": proc_name,
             }
 
+    meta: dict[str, object] = {
+        "seed": SEED,
+        "z3_pin": "5.1.0",
+        "budget_ms_default": DEFAULT_BUDGET_MS,
+        "budget_ms_timeout": TIMEOUT_BUDGET_MS,
+        "note": (
+            "expected statuses were observed with the pinned z3 at generation "
+            "time, per obligation (the WP VCG emits initiation/preservation/"
+            "assert obligations per loop procedure, ADR 0008); designed "
+            "families additionally match their by-construction verdicts. "
+            "timeout-family entries never discharge (scheduler-"
+            "dependent whether z3 reports timeout or plain unknown)."
+        ),
+    }
+    if scale > 1:
+        # the committed scale-1 corpus's expected.json stays byte-stable:
+        # the scale key exists only on scaled derivatives (X17)
+        meta["scale"] = scale
+    if fragment_ext:
+        meta["fragment_ext"] = "bounded-quant (ADR 0012 §5)"
     return {
-        "meta": {
-            "seed": SEED,
-            "z3_pin": "5.1.0",
-            "budget_ms_default": DEFAULT_BUDGET_MS,
-            "budget_ms_timeout": TIMEOUT_BUDGET_MS,
-            "note": (
-                "expected statuses were observed with the pinned z3 at generation "
-                "time, per obligation (the WP VCG emits initiation/preservation/"
-                "assert obligations per loop procedure, ADR 0008); designed "
-                "families additionally match their by-construction verdicts. "
-                "timeout-family entries never discharge (scheduler-"
-                "dependent whether z3 reports timeout or plain unknown)."
-            ),
-        },
+        "meta": meta,
         "expected": expected,
     }
 
 
 def main() -> int:
-    payload = generate(CORPUS_DIR)
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Deterministic Boogie corpus generator")
+    parser.add_argument(
+        "--scale",
+        type=int,
+        default=1,
+        help="Multiply every generated family's instantiation count (X17).",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Target corpus dir (default: corpora/boogie; scaled runs default "
+        "to corpora/boogie_scaled and refuse to touch the committed corpus).",
+    )
+    parser.add_argument(
+        "--fragment-ext",
+        action="store_true",
+        help="Include the C3 bounded-quantifier family (X20; requires --out - "
+        "the committed corpus is byte-frozen).",
+    )
+    args = parser.parse_args()
+    if args.scale < 1:
+        parser.error("--scale must be >= 1")
+    if args.fragment_ext and args.out is None:
+        parser.error("--fragment-ext requires --out (the committed corpus is byte-frozen)")
+
+    target = CORPUS_DIR if args.out is None else args.out
+    if args.scale > 1 or args.fragment_ext:
+        if args.out is None:
+            target = REPO_ROOT / "corpora" / "boogie_scaled"
+        if target.resolve() == CORPUS_DIR.resolve():
+            raise SystemExit(
+                "refusing to regenerate the committed corpus with --scale > 1: "
+                "corpora/boogie is byte-frozen (X17 discipline); pass --out "
+                "corpora/boogie_scaled"
+            )
+
+    # scaled derivatives are self-contained: verbatim copies of the curated
+    # programs join the scaled generated families (never the other way round)
+    if target != CORPUS_DIR:
+        target.mkdir(parents=True, exist_ok=True)
+        for curated in sorted(CORPUS_DIR.glob("*.bpl")):
+            shutil.copyfile(curated, target / curated.name)
+
+    payload = generate(target, scale=args.scale, fragment_ext=args.fragment_ext)
     n = len(payload["expected"])
-    EXPECTED_PATH.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"wrote {EXPECTED_PATH} with {n} obligation identities (target >= {TARGET_OBLIGATIONS})")
-    if n < TARGET_OBLIGATIONS:
-        raise SystemExit(f"corpus too small: {n} < {TARGET_OBLIGATIONS}")
+    expected_path = target / "expected.json"
+    expected_path.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    floor = TARGET_OBLIGATIONS * args.scale if not args.fragment_ext else 0
+    print(f"wrote {expected_path} with {n} obligation identities (target >= {floor})")
+    if n < floor:
+        raise SystemExit(f"corpus too small: {n} < {floor}")
     return 0
 
 

@@ -123,13 +123,11 @@ verbatim output + exit code).
 ## `isabelle/` — M4 Isabelle-twin slice (188 entries, kernel-attested)
 
 The SAME whitelist families/discharge discipline as the Lean slice (the
-generator reuses its collection code): 183 rendered HOL twins + the same 5
-measured semantic-mismatch downgrades, `downgrade_rate = 0.6335` — identical
-to the Lean slice (the boundary policies agree; the 2026-09-11 regeneration
-also fixed the stale 0.5794 recorded before the WI corpus updates — the two
-manifests now agree by construction AND by value). The pinned Isabelle2025
-bundle attested all 183 rendered twins live at generation time
-(2026-09-11, Windows x64): `isabelle_status = attested` with
+generator reuses its collection code): rendered HOL twins + the same 5
+measured semantic-mismatch downgrades (`downgrade_rate` in `meta` measures the
+fraction of *all* SMT-discharged corpus obligations outside the slice,
+not `5 / slice_entries`). The pinned Isabelle2025 bundle attested all rendered
+twins live at generation time: `isabelle_status = attested` with
 `kernel_hash = sha256(committed .thy bytes + version id)` per entry —
 `pending` never appears without the kernel actually having run. The exit
 criterion (SMT-discharged ⇒ HOL-attested) and the offline digest replay are

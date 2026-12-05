@@ -1,0 +1,251 @@
+{
+  "expected": {
+    "affine_shift.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "'if' is outside the accepted M1 subset (straight-line + while only)",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "out-of-subset",
+      "file": "affine_shift.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "arith_assoc.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "arith_assoc.dfy",
+      "import_outcome": "imported",
+      "native_status": "verified",
+      "obligations": 1,
+      "z3_statuses": [
+        "discharged"
+      ]
+    },
+    "arith_comm.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "arith_comm.dfy",
+      "import_outcome": "imported",
+      "native_status": "verified",
+      "obligations": 1,
+      "z3_statuses": [
+        "discharged"
+      ]
+    },
+    "array_sum.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "type 'ref' is outside the accepted subset (use int/bool/real/[T]T/seq<T>)",
+      "dropped_boilerplate_lines": 40,
+      "expected_subset": "out-of-subset",
+      "file": "array_sum.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "bounded_step.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "unknown identifier 'nextPos_0' (not declared in the accepted subset)",
+      "dropped_boilerplate_lines": 13,
+      "expected_subset": "out-of-subset",
+      "file": "bounded_step.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "cancel_add.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "cancel_add.dfy",
+      "import_outcome": "imported",
+      "native_status": "verified",
+      "obligations": 1,
+      "z3_statuses": [
+        "discharged"
+      ]
+    },
+    "clamp_if.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "'if' is outside the accepted M1 subset (straight-line + while only)",
+      "dropped_boilerplate_lines": 12,
+      "expected_subset": "out-of-subset",
+      "file": "clamp_if.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "divmod_const.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "unknown function 'LitInt' in expression",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "out-of-subset",
+      "file": "divmod_const.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "forall_array.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "type 'ref' is outside the accepted subset (use int/bool/real/[T]T/seq<T>)",
+      "dropped_boilerplate_lines": 34,
+      "expected_subset": "out-of-subset",
+      "file": "forall_array.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "heap_counter.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "type 'ref' is outside the accepted subset (use int/bool/real/[T]T/seq<T>)",
+      "dropped_boilerplate_lines": 57,
+      "expected_subset": "out-of-subset",
+      "file": "heap_counter.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "recursive_sum.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "line 7: unexpected character '#' outside the accepted subset",
+      "dropped_boilerplate_lines": 17,
+      "expected_subset": "out-of-subset",
+      "file": "recursive_sum.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "refutable_bound.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "refutable_bound.dfy",
+      "import_outcome": "imported",
+      "native_status": "failed",
+      "obligations": 1,
+      "z3_statuses": [
+        "refuted"
+      ]
+    },
+    "refutable_step.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "refutable_step.dfy",
+      "import_outcome": "imported",
+      "native_status": "failed",
+      "obligations": 1,
+      "z3_statuses": [
+        "refuted"
+      ]
+    },
+    "seq_append.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "line 4: unexpected character '#' outside the accepted subset",
+      "dropped_boilerplate_lines": 14,
+      "expected_subset": "out-of-subset",
+      "file": "seq_append.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "set_cardinality.dfy": {
+      "diagnostic_kinds": [
+        "parse"
+      ],
+      "diagnostic_note": "line 4: unexpected character '#' outside the accepted subset",
+      "dropped_boilerplate_lines": 14,
+      "expected_subset": "out-of-subset",
+      "file": "set_cardinality.dfy",
+      "import_outcome": "out-of-subset",
+      "native_status": "verified",
+      "obligations": 0
+    },
+    "swap_assert.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "swap_assert.dfy",
+      "import_outcome": "imported",
+      "native_status": "verified",
+      "obligations": 1,
+      "z3_statuses": [
+        "discharged"
+      ]
+    },
+    "triangle_bound.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 11,
+      "expected_subset": "in-subset",
+      "file": "triangle_bound.dfy",
+      "import_outcome": "imported",
+      "native_status": "verified",
+      "obligations": 1,
+      "z3_statuses": [
+        "discharged"
+      ]
+    },
+    "vec_push.dfy": {
+      "diagnostic_kinds": [],
+      "diagnostic_note": "",
+      "dropped_boilerplate_lines": 12,
+      "expected_subset": "in-subset",
+      "file": "vec_push.dfy",
+      "import_outcome": "imported",
+      "native_status": "verified",
+      "obligations": 1,
+      "z3_statuses": [
+        "discharged"
+      ]
+    }
+  },
+  "meta": {
+    "cert_digest_prefix": "6fcfd6faa6b80f6f",
+    "classification_counts": {
+      "G0": 0,
+      "G1": 2,
+      "G2": 0,
+      "G3": 6
+    },
+    "dafny_pin": "4.9.0",
+    "files": 18,
+    "import_downgrade_rate": 0.5556,
+    "imported_files": 8,
+    "isabelle_attested": 6,
+    "isabelle_mismatch": 0,
+    "isabelle_unproved": 2,
+    "lean_attested": 6,
+    "lean_beq_kernel_checked": 6,
+    "lean_mismatch": 0,
+    "native_z3_disagreements": 0,
+    "obligations_imported": 8,
+    "out_of_subset_files": 10,
+    "total_dropped_boilerplate_lines": 312
+  }
+}

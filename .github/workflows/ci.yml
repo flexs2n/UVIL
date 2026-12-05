@@ -28,3 +28,33 @@ jobs:
         run: mypy src
       - name: Test
         run: pytest
+
+  replay:
+    # X12 cross-platform replay (PLAN_A_BREADTH.md A1): the committed
+    # corpora, schemas, and ledger chain verified OFFLINE on a second OS.
+    # Backend-free by design: no Lean/Isabelle/ESBMC is installed; z3 comes
+    # from the pip dev deps (in-process, pinned). Every step is skip-if-absent.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Corpus identity replay (boogie)
+        run: uvil corpus verify corpora/boogie
+      - name: Corpus identity replay (external in-subset, offline test replay)
+        run: pytest tests/test_external.py
+      - name: Schema byte-identity guard
+        run: pytest tests/test_schemas.py
+      - name: Offline kernel attestation replay (skips when elan is absent)
+        run: >
+          uvil attest corpora/lean/uvil_obl_009401ec0ccf.lean
+          --expect-hash 49dd72f5ec8f3099edea3e90cefb6201c0d2e34eb08b64d82c844fe216db2cdd
+          --state .uvil-replay
+      - name: Ledger chain replay (fresh state, verify the hash chain)
+        run: |
+          uvil init --state .uvil-replay
+          uvil check corpora/boogie/arith_identities.bpl --state .uvil-replay
+          uvil ledger verify --state .uvil-replay

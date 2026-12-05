@@ -22,12 +22,15 @@ reuse is the Merkle diff recorded on the incremental result).
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
 from ..artifacts import canonical_json_bytes, sha256_hex
+from ..ledger.journal import _file_lock
 
 # Bump when the cache value shape or the reuse semantics change: old indexes
 # stop matching (fail-safe re-solve) rather than being misread.
@@ -48,12 +51,13 @@ class CacheEntry:
     identity: str  # the obligation identity this entry was keyed by
 
 
-def cache_key(identity: str, backend: str, tool_version: str) -> str:
-    """The full cache key: identity + backend + tool pin + protocol version."""
+def cache_key(identity: str, backend: str, tool_version: str, discipline: str = "none") -> str:
+    """The full cache key: identity + backend + tool pin + discipline + protocol."""
     parts = {
         "identity": identity,
         "backend": backend,
         "tool_version": tool_version,
+        "discipline": discipline,
         "protocol_version": PROTOCOL_VERSION,
     }
     return sha256_hex(canonical_json_bytes(parts))
@@ -91,12 +95,24 @@ class VerdictCache:
     def _flush(self, entries: dict[str, dict[str, object]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = {"version": _INDEX_VERSION, "entries": entries}
-        self.path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        data = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
+        fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", dir=str(self.path.parent))
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, self.path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
         self._data = entries
 
-    def get(self, identity: str, backend: str, tool_version: str) -> CacheEntry | None:
+    def get(
+        self, identity: str, backend: str, tool_version: str, discipline: str = "none"
+    ) -> CacheEntry | None:
         """Look up a cached verdict; None on any miss (never a stale reuse)."""
-        entry = self._load().get(cache_key(identity, backend, tool_version))
+        entry = self._load().get(cache_key(identity, backend, tool_version, discipline))
         if entry is None:
             return None
         return CacheEntry(
@@ -118,6 +134,7 @@ class VerdictCache:
         run_ref: str,
         ledger_seq: int,
         status: str,
+        discipline: str = "none",
     ) -> None:
         """Record a verdict. Only `discharged` is cacheable (fail loud)."""
         if status != "discharged":
@@ -125,16 +142,18 @@ class VerdictCache:
                 f"only discharged verdicts are cacheable, got {status!r} "
                 f"(obligation {obligation_ref})"
             )
-        entries = self._load()
-        entries[cache_key(identity, backend, tool_version)] = {
-            "status": status,
-            "obligation_ref": obligation_ref,
-            "run_ref": run_ref,
-            "ledger_seq": ledger_seq,
-            "ts": datetime.now(UTC).isoformat(),
-            "identity": identity,
-        }
-        self._flush(entries)
+        with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
+            self._data = None
+            entries = self._load()
+            entries[cache_key(identity, backend, tool_version, discipline)] = {
+                "status": status,
+                "obligation_ref": obligation_ref,
+                "run_ref": run_ref,
+                "ledger_seq": ledger_seq,
+                "ts": datetime.now(UTC).isoformat(),
+                "identity": identity,
+            }
+            self._flush(entries)
 
     def known_identities(self, incremental_since: int | None = None) -> set[str]:
         """Identities currently in the cache.

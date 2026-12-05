@@ -41,6 +41,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/uvil"]
+include = ["src/uvil/**/*.lean"]
 
 [tool.ruff]
 line-length = 100

@@ -216,3 +216,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# UVIL scratch states, generated scaled corpora, and shell-expanded temp dirs
+.uvil-*/
+examples/certify_x18/x18-state-*/
+corpora/boogie_scaled*/
+"%TEMP%/"

@@ -30,11 +30,16 @@ toolchain is the entire checking procedure (offline kernel attestation).
 
 from __future__ import annotations
 
+import re
+
 from ...artifacts import Obligation, artifact_id
 from ...artifacts.terms import Term, term_vars, to_smt
 from ..boogie.lower import substitute
 
 TARGET_KIND = "lean4-theorem"
+
+_VALID_LEAN_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
+_HAVOC_IDENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_']*)!(\d+)$")
 
 # var_sorts values that have a Lean rendering (SMT sort string -> Lean type).
 _LEAN_SORTS = {"Int": "Int", "Bool": "Bool"}
@@ -77,8 +82,15 @@ def _int_const(value: int) -> str:
 
 
 class _Encoder:
-    def __init__(self, var_sorts: dict[str, str]) -> None:
+    def __init__(self, var_sorts: dict[str, str], rename: dict[str, str] | None = None) -> None:
         self._sorts = var_sorts
+        self._rename = rename or {}
+
+    def ident(self, name: str, frag: Term) -> str:
+        rendered = self._rename.get(name, name)
+        if not _VALID_LEAN_IDENT.match(rendered):
+            raise _unsupported(f"variable name {name!r} is not a valid Lean identifier", frag)
+        return rendered
 
     def sort_of(self, name: str) -> str:
         sort = self._sorts.get(name, "Int")
@@ -98,7 +110,7 @@ class _Encoder:
 
         if op == "var":
             name = args[0] if args and isinstance(args[0], str) else "?"
-            return name, self.sort_of(name)
+            return self.ident(name, t), self.sort_of(name)
 
         if op == "const":
             value = args[0] if args else None
@@ -192,7 +204,7 @@ class _Encoder:
             sort = self.sort_of(name)
             if sort == _BOOL:
                 # Bare Bool variables coerce via `= true` (omega's idiom).
-                return f"{name} = true"
+                return f"{self.ident(name, t)} = true"
             raise _unsupported(f"bare {sort} variable in proposition position", t)
 
         if op == "const":
@@ -225,6 +237,24 @@ class _Encoder:
                 raise _unsupported(f"quantifier over sort {sort!r}", t)
             if not isinstance(body, Term):
                 raise _unsupported("quantifier body must be a term", t)
+            inner_rename = {k: v for k, v in self._rename.items() if k != name}
+            inner = _Encoder({**self._sorts, name: sort}, rename=inner_rename)
+            bound_name = inner.ident(name, t)
+
+            # C3 fragment extension (ADR 0012 §5): BOUNDED `forall` over Int
+            # ranges - `lo ≤ i → i < hi → P` in goal and hypothesis positions
+            # (constant bounds). Measured omega boundaries (live kernel,
+            # 2026-09-14): EXISTS with a bound conjunction spine reports "no
+            # usable constraints found" (∃ stays single-comparison, the
+            # discovery pin); variable bounds fail inside nested quantifiers.
+            # Anything else keeps failing loud below.
+            range_shape = _bounded_range_shape(name, bound_name, body) if op == "forall" else None
+            if range_shape is not None:
+                bounds, conclusion = range_shape
+                body_prop = inner.prop(conclusion)
+                guard_chain = " → ".join(bounds)
+                return f"(∀ {bound_name} : {sort}, {guard_chain} → {body_prop})"
+
             # Discovery pin: omega discharges quantified hypotheses only with
             # simple comparison bodies; implication/conjunction spines inside
             # a quantifier do NOT work - fail loud instead of emitting a
@@ -232,12 +262,12 @@ class _Encoder:
             if body.op not in ("eq", "neq", "lt", "le", "gt", "ge"):
                 raise _unsupported(
                     "quantifier body must be a single Int comparison "
-                    "(omega does not discharge implication/conjunction spines "
-                    "inside quantified hypotheses)",
+                    "(or a BOUNDED range over Int: `L <= i && i < U ==> P` - "
+                    "omega does not discharge unbounded implication/conjunction "
+                    "spines inside quantified hypotheses)",
                     t,
                 )
-            inner = _Encoder({**self._sorts, name: sort})
-            return f"({'∀' if op == 'forall' else '∃'} {name} : {sort}, {inner.prop(body)})"
+            return f"({'∀' if op == 'forall' else '∃'} {bound_name} : {sort}, {inner.prop(body)})"
 
         raise _unsupported(f"operator {op!r} has no Lean proposition encoding", t)
 
@@ -266,6 +296,100 @@ class _Encoder:
             )
         symbol = {"lt": "<", "le": "≤", "gt": ">", "ge": "≥", "eq": "=", "neq": "≠"}[op]
         return f"({a_text} {symbol} {b_text})"
+
+
+def _spine(t: Term, op: str) -> list[Term]:
+    """Flatten a left/right-nested `op` spine (and/implies) into conjuncts."""
+    if t.op != op:
+        return [t]
+    out: list[Term] = []
+    for a in t.args:
+        if isinstance(a, Term):
+            out.extend(_spine(a, op))
+    return out
+
+
+def _is_bound_var(t: Term, name: str) -> bool:
+    return t.op == "var" and len(t.args) == 1 and t.args[0] == name
+
+
+def _bounded_range_shape(
+    name: str, rendered_name: str, body: Term
+) -> tuple[list[str], Term] | None:
+    """Recognize the C3 bounded-`forall` shape; None when the body is not one.
+
+    body = implies(range-guard, conclusion) where every conjunct of the range
+    guard is an exact comparison between the bare bound variable `name` (never
+    a compound expression like `i + 10`) and an Int constant, with at least one
+    lower AND one upper bound. All bound conjuncts are preserved (never
+    overwritten or dropped); anything else returns None so the discovery pin
+    fails loud."""
+    if body.op != "implies" or len(body.args) < 2:
+        return None
+    guard, conclusion = body.args[0], body.args[1]
+    conjuncts = _spine(guard, "and") if isinstance(guard, Term) else []
+    if not (
+        isinstance(conclusion, Term) and conclusion.op in ("eq", "neq", "lt", "le", "gt", "ge")
+    ):
+        return None
+    if not conjuncts:
+        return None
+
+    bounds: list[str] = []
+    has_lower = False
+    has_upper = False
+    for c in conjuncts:
+        if c.op not in ("lt", "le", "gt", "ge") or len(c.args) != 2:
+            return None  # not a pure comparison spine: leave to the discovery pin
+        (a, b) = (c.args[0], c.args[1])
+        if not (isinstance(a, Term) and isinstance(b, Term)):
+            return None
+        a_is_var = _is_bound_var(a, name)
+        b_is_var = _is_bound_var(b, name)
+        if a_is_var == b_is_var:
+            return None  # compound expression (e.g. i + 10 < 5), no binding, or i < i: fail loud
+        # C3 scope rule: the bounds must be Int CONSTANTS. Variable bounds
+        # are a measured omega boundary (live kernel, 2026-09-14): inside a
+        # nested quantifier omega reports "no usable constraints found" -
+        # they stay unsupported (fail loud), never approximated.
+        bound_side = b if a_is_var else a
+        if not (_is_int_const(bound_side) and isinstance(bound_side.args[0], int)):
+            return None
+        bound = _int_const(bound_side.args[0])
+        if c.op in ("lt", "le"):
+            if a_is_var:  # i < K / i <= K  -> upper bound
+                bounds.append(f"({rendered_name} {'<' if c.op == 'lt' else '≤'} {bound})")
+                has_upper = True
+            else:  # K < i / K <= i  -> lower bound
+                bounds.append(f"({bound} {'<' if c.op == 'lt' else '≤'} {rendered_name})")
+                has_lower = True
+        else:  # gt / ge
+            if a_is_var:  # i > K / i >= K -> lower bound
+                bounds.append(f"({bound} {'<' if c.op == 'gt' else '≤'} {rendered_name})")
+                has_lower = True
+            else:  # K > i / K >= i -> upper bound
+                bounds.append(f"({rendered_name} {'<' if c.op == 'gt' else '≤'} {bound})")
+                has_upper = True
+    if not (has_lower and has_upper):
+        return None  # unbounded on one side: the discovery pin applies (fail loud)
+    return bounds, conclusion
+
+
+def _havoc_rename_map(names: list[str]) -> dict[str, str]:
+    """Injectively rename VCG havoc identifiers (`x!0` -> `x_havoc_0`) without
+    colliding with any existing variable in scope."""
+    used = set(names)
+    rename: dict[str, str] = {}
+    for name in names:
+        m = _HAVOC_IDENT.match(name)
+        if m is None:
+            continue
+        candidate = f"{m.group(1)}_havoc_{m.group(2)}"
+        while candidate in used:
+            candidate = f"{candidate}_"
+        used.add(candidate)
+        rename[name] = candidate
+    return rename
 
 
 def _pin_constants(obl: Obligation) -> tuple[list[Term], Term]:
@@ -297,13 +421,17 @@ def lean_statement(obl: Obligation) -> str:
     """The Lean statement text of an obligation (binders + sequent, no name
     and no proof) - the recorded claim the BEq probe checks for faithfulness."""
     context, goal = _pin_constants(obl)
-    encoder = _Encoder(dict(obl.sequent.var_sorts))
+    names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
+    rename = _havoc_rename_map(names)
+    encoder = _Encoder(dict(obl.sequent.var_sorts), rename=rename)
 
     hypothesis_props = [encoder.prop(c) for c in context]
     goal_prop = encoder.prop(goal)
 
-    names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
-    binders = " ".join(f"({name} : {encoder.sort_of(name)})" for name in names)
+    binders = " ".join(
+        f"({encoder.ident(name, Term(op='var', args=[name]))} : {encoder.sort_of(name)})"
+        for name in names
+    )
     if binders:
         binders = f"∀ {binders}, "
 

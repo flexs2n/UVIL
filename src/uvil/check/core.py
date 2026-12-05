@@ -22,7 +22,6 @@ from ..artifacts import (
     Translation,
     Verdict,
     artifact_id,
-    canonical_bytes,
     sha256_hex,
 )
 from ..artifacts.run import ToolDescriptor
@@ -30,7 +29,8 @@ from ..artifacts.translation import Residuals
 from ..ledger import Attestation, Ledger
 from ..store import ContentStore
 
-_G1_DETAIL = "solver-verdict G1: no certificates attached (Alethe/LFSC upgrade path M4+)"
+_G1_DETAIL = "solver-verdict G1: no certificates attached (Alethe/LFSC upgrade path M5+)"
+_G0_DETAIL = "solver run G0: no obligation decided (open/timeout only)"
 
 Discipline = str  # "none" | "roundtrip" (validated at runtime, fail-loud)
 
@@ -179,14 +179,27 @@ def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str
     for translation in result.translations:
         if translation is not None:
             refs.append(store.put_artifact(translation))
-    ledger.append(
-        refs,
-        guarantee_class="G1",
-        attestation=Attestation(
-            tool=result.run.tool.name,
-            version=result.run.tool.version,
-            kernel_hash=sha256_hex(canonical_bytes(result.run)),
-            detail=_G1_DETAIL,
-        ),
-    )
+    decided = any(v.status in ("discharged", "refuted") for v in result.run.verdicts)
+    if decided:
+        ledger.append(
+            refs,
+            guarantee_class="G1",
+            attestation=Attestation(
+                tool=result.run.tool.name,
+                version=result.run.tool.version,
+                kernel_hash=None,
+                detail=_G1_DETAIL,
+            ),
+        )
+    else:
+        ledger.append(
+            refs,
+            guarantee_class="G0",
+            attestation=Attestation(
+                tool=result.run.tool.name,
+                version=result.run.tool.version,
+                kernel_hash=None,
+                detail=_G0_DETAIL,
+            ),
+        )
     return refs

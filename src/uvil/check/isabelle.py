@@ -141,6 +141,7 @@ def check_isabelle(
         )
         result.obligations.append(obl.model_copy(update={"status": status}))
         if verdict.status == "attested":
+            inline_theory = verdict.theory_content or theorem
             proof = Proof(
                 obligation_ref=artifact_id(obl),
                 backend=BackendDescriptor(
@@ -148,7 +149,7 @@ def check_isabelle(
                     version=PINNED_ISABELLE,
                     kernel_hash=verdict.theory_digest,
                 ),
-                payload=ProofPayload(format="isabelle-theory", inline=theorem),
+                payload=ProofPayload(format="isabelle-theory", inline=inline_theory),
                 checker=Checker(entry=CHECKER_ENTRY, independent=True, version=PINNED_ISABELLE),
             )
             result.proofs.append(proof)

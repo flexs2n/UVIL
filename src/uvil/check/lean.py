@@ -33,7 +33,7 @@ from ..adapters.lean.backend import (
     LeanVerdict,
     lean_status,
 )
-from ..adapters.lean.beq import statement_equivalence
+from ..adapters.lean.beq import BEQ_TARGET_KIND, statement_equivalence
 from ..adapters.lean.encode import UnsupportedTermError, to_lean_theorem
 from ..adapters.lean.pool import LeanSessionPool
 from ..artifacts import (
@@ -132,6 +132,22 @@ def check_lean(
                         f"term outside the Lean/omega subset; obligation left open "
                         f"(fail-loud R3): {error.native_message}"
                     ),
+                )
+            )
+            # Measured downgrade (parity with check_isabelle): record an honest
+            # lossy I9 translation alongside the I7 diagnostic.
+            from ..adapters.lean.encode import TARGET_KIND
+            from ..artifacts.translation import Residuals
+
+            result.evidence.append(
+                Translation(
+                    source_artifact=artifact_id(obl),
+                    target_artifact=f"downgrade-error:{sha256_hex(str(error).encode('utf-8'))}",
+                    source_kind="obligation",
+                    target_kind=TARGET_KIND,
+                    soundness_discipline="lossy",
+                    residuals=Residuals(dropped_fragments=[error.native_message]),
+                    notes="obligation outside the Lean/omega subset (downgrade rate metric)",
                 )
             )
             continue
@@ -268,8 +284,13 @@ def record_lean(result: LeanCheckResult, store: ContentStore, ledger: Ledger) ->
     combined = sha256_hex(
         "\n".join(sorted(p.backend.kernel_hash or "" for p in result.proofs)).encode("utf-8")
     )
-    kernel_checked = [e for e in result.evidence if e.soundness_discipline == "kernel-checked"]
-    if kernel_checked:
+    beq_checked_refs = {
+        e.source_artifact
+        for e in result.evidence
+        if e.target_kind == BEQ_TARGET_KIND and e.soundness_discipline == "kernel-checked"
+    }
+    all_proofs_beq = all(p.obligation_ref in beq_checked_refs for p in result.proofs)
+    if beq_checked_refs and all_proofs_beq:
         ledger.append(
             refs,
             guarantee_class="G2",
@@ -279,9 +300,9 @@ def record_lean(result: LeanCheckResult, store: ContentStore, ledger: Ledger) ->
                 kernel_hash=combined,
                 detail=(
                     f"kernel-attested G2: {len(result.proofs)} proof(s) accepted by "
-                    f"the pinned Lean kernel ({TOOLCHAIN_ID}) AND {len(kernel_checked)} "
-                    "kernel-checked statement-equivalence I9(s) (BEq) - the recorded "
-                    "Lean statements are proven faithful to the obligation sequents"
+                    f"the pinned Lean kernel ({TOOLCHAIN_ID}) AND {len(beq_checked_refs)} "
+                    "kernel-checked statement-equivalence I9(s) (BEq) covering every proof - "
+                    "the recorded Lean statements are proven faithful to the obligation sequents"
                 ),
             ),
         )

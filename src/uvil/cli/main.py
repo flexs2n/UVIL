@@ -1,7 +1,8 @@
 """`uvil` CLI entrypoint (typer).
 
-Commands: init | put | get | render | schema | check | shadows | ledger
-append/verify/diff | roots.
+Commands: init | put | get | render | schema | check | check-lean | attest |
+record-translator | guarantees | check-esbmc | import-strata | import-verus |
+check-isabelle | bench | shadows | corpus verify | ledger append/verify/diff.
 """
 
 from __future__ import annotations
@@ -205,7 +206,9 @@ def translate(
     try:
         boogie_text = frontend.translate(file)
     except DafnyNotInstalled:
-        err.print("[yellow]skip[/yellow] Dafny is not installed (pin: PINNED_DAFNY)")
+        from ..adapters.boogie.dafny import PINNED_DAFNY
+
+        err.print(f"[yellow]skip[/yellow] Dafny is not installed (pin: {PINNED_DAFNY})")
         raise typer.Exit(code=0) from None
     except DafnyVersionMismatch as e:
         err.print(f"[red]version mismatch[/red] {e}")
@@ -340,7 +343,9 @@ def check(
     for v in checked_result.run.verdicts:
         counts[v.status] = counts.get(v.status, 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
-    typer.echo(f"run stored; ledger G1 appended ({summary})")
+    decided = any(v.status in ("discharged", "refuted") for v in checked_result.run.verdicts)
+    cls = "G1" if decided else "G0"
+    typer.echo(f"run stored; ledger {cls} appended ({summary})")
 
 
 @app.command("check-lean")
@@ -349,6 +354,14 @@ def check_lean_cmd(
         ..., exists=True, readable=True, help="Boogie files (.bpl)."
     ),
     timeout_s: float | None = typer.Option(None, "--timeout-s", help="Per-compile budget."),
+    beq: bool = typer.Option(
+        False,
+        "--beq",
+        help=(
+            "Run the BEq statement-equivalence probe on every attested obligation; "
+            "kernel-checked evidence upgrades the ledger entry to G2."
+        ),
+    ),
     warm: bool = typer.Option(
         False, "--warm", help="Check through persistent Pantograph sessions (UVIL_PANTOGRAPH)."
     ),
@@ -357,10 +370,11 @@ def check_lean_cmd(
     """Boogie input -> obligations -> Lean twin -> pinned-kernel attestation.
 
     Attested obligations become I5 proofs + ledger G1/G2 (kernel attestation,
-    offline-replayable via `uvil attest`); failed/unsupported obligations stay
-    open with I7 diagnostics - a failed proof search is never a refutation.
-    Skips cleanly (exit 0) when elan is not installed; falls back to plain
-    batched compiles when the warm pool is not configured.
+    offline-replayable via `uvil attest`; G2 with --beq statement-faithfulness
+    evidence); failed/unsupported obligations stay open with I7 diagnostics -
+    a failed proof search is never a refutation. Skips cleanly (exit 0) when
+    elan is not installed; falls back to plain batched compiles when the warm
+    pool is not configured.
     """
     from ..adapters.boogie.lower import import_module as boogie_import
     from ..adapters.lean.backend import PINNED_LEAN, LeanNotInstalled, LeanVersionMismatch
@@ -382,9 +396,9 @@ def check_lean_cmd(
     from ..check.lean import record_lean
 
     try:
-        result = run_lean_check(obligations, check_timeout_s=timeout_s, warm=warm)
+        result = run_lean_check(obligations, check_timeout_s=timeout_s, beq=beq, warm=warm)
     except LeanNotInstalled as e:
-        err.print(f"[yellow]skip[/yellow] Lean is not installed (pin: PINNED_LEAN): {e}")
+        err.print(f"[yellow]skip[/yellow] Lean is not installed (pin: {PINNED_LEAN}): {e}")
         raise typer.Exit(code=0) from None
     except LeanVersionMismatch as e:
         err.print(f"[red]version mismatch[/red] {e}")
@@ -392,7 +406,7 @@ def check_lean_cmd(
     except PantographNotInstalled as e:
         if warm:
             err.print(f"[yellow]warm pool unavailable[/yellow] {e}; using plain compiles")
-            result = run_lean_check(obligations, check_timeout_s=timeout_s, warm=False)
+            result = run_lean_check(obligations, check_timeout_s=timeout_s, beq=beq, warm=False)
         else:  # pragma: no cover - only raised with warm=True
             raise
 
@@ -420,9 +434,12 @@ def check_lean_cmd(
         counts[diag.kind] = counts.get(diag.kind, 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no diagnostics"
     attested = len(result.proofs)
+    # mirror record_lean's G0/G1/G2 emission exactly
+    kernel_checked = [e for e in result.evidence if e.soundness_discipline == "kernel-checked"]
+    cls = "G0" if not attested else ("G2" if kernel_checked else "G1")
     typer.echo(
-        f"run stored; ledger {'G1' if attested else 'G0'} appended "
-        f"({attested} kernel-attested; {summary})"
+        f"run stored; ledger {cls} appended "
+        f"({attested} kernel-attested; {len(kernel_checked)} kernel-checked BEq I9(s); {summary})"
     )
     for proof in result.proofs:
         typer.echo(
@@ -434,7 +451,7 @@ def check_lean_cmd(
 def attest(
     target: str = typer.Argument(
         ...,
-        help="A stored proof artifact id, or a .lean file path to (re-)attest.",
+        help="A stored proof artifact id, or a .lean/.thy file path to (re-)attest.",
     ),
     expect_hash: str | None = typer.Option(
         None, "--expect-hash", help="Verify the recomputed kernel hash against this value."
@@ -443,12 +460,19 @@ def attest(
 ) -> None:
     """Offline kernel attestation replay.
 
-    For a stored proof artifact ref: re-runs the pinned Lean kernel on the
-    stored inline proof file and verifies the recorded kernel_hash. For a
-    .lean file path: compiles it and prints the computed kernel hash (attach
-    --expect-hash to verify). No UVIL code participates in the verification
-    itself - only the pinned toolchain.
+    For a stored proof artifact ref: re-runs the pinned kernel (Lean 4 or
+    Isabelle/HOL) on the stored inline proof file and verifies the recorded
+    kernel_hash. For a `.lean` or `.thy` file path: compiles it and prints the
+    computed kernel hash (attach --expect-hash to verify). No UVIL code
+    participates in the verification itself - only the pinned toolchain.
     """
+    from ..adapters.isabelle.backend import (
+        ISABELLE_VERSION_ID,
+        IsabelleBackend,
+        IsabelleNotInstalled,
+        IsabelleVersionMismatch,
+    )
+    from ..adapters.isabelle.backend import kernel_hash as isabelle_kernel_hash
     from ..adapters.lean.backend import (
         TOOLCHAIN_ID,
         LeanBackend,
@@ -461,10 +485,17 @@ def attest(
     path = Path(target)
     inline: str
     recorded: str | None = None
-    if path.exists() and path.suffix == ".lean":
+    proof_format = "lean-proof-term"
+    if path.exists() and path.suffix in (".lean", ".thy"):
         inline = path.read_text(encoding="utf-8")
-        if inline.endswith("\n"):  # stored payloads carry no trailing newline
-            inline = inline[:-1]
+        if path.suffix == ".lean":
+            if inline.endswith("\n") and not (
+                expect_hash is not None and kernel_hash(inline) == expect_hash
+            ):
+                inline = inline[:-1]
+            proof_format = "lean-proof-term"
+        else:
+            proof_format = "isabelle-theory"
     else:
         store = ContentStore(_store_dir(state))
         try:
@@ -477,49 +508,69 @@ def attest(
                 f"[red]error[/red] attest requires a proof artifact, got {type(model).__name__}"
             )
             raise typer.Exit(code=1)
-        if model.payload.inline is None or model.payload.format != "lean-proof-term":
+        if model.payload.inline is None or model.payload.format not in (
+            "lean-proof-term",
+            "isabelle-theory",
+        ):
             err.print(
-                f"[red]error[/red] only lean-proof-term inline payloads are replayable, "
-                f"got format={model.payload.format!r}"
+                f"[red]error[/red] only lean-proof-term / isabelle-theory inline payloads are "
+                f"replayable, got format={model.payload.format!r}"
             )
             raise typer.Exit(code=1)
+        proof_format = model.payload.format
         inline = model.payload.inline
         recorded = model.backend.kernel_hash
 
-    try:
-        backend = LeanBackend()
-    except LeanNotInstalled as e:
-        err.print(f"[yellow]skip[/yellow] {e}")
-        raise typer.Exit(code=0) from None
-    except LeanVersionMismatch as e:
-        err.print(f"[red]version mismatch[/red] {e}")
-        raise typer.Exit(code=1) from e
+    if proof_format == "isabelle-theory":
+        try:
+            isa_backend = IsabelleBackend()
+        except IsabelleNotInstalled as e:
+            err.print(f"[yellow]skip[/yellow] {e}")
+            raise typer.Exit(code=0) from None
+        except IsabelleVersionMismatch as e:
+            err.print(f"[red]version mismatch[/red] {e}")
+            raise typer.Exit(code=1) from e
+        exit0, output, _ = isa_backend._run_build(inline)
+        computed = isabelle_kernel_hash(inline)
+        toolchain_label = ISABELLE_VERSION_ID
+    else:
+        try:
+            backend = LeanBackend()
+        except LeanNotInstalled as e:
+            err.print(f"[yellow]skip[/yellow] {e}")
+            raise typer.Exit(code=0) from None
+        except LeanVersionMismatch as e:
+            err.print(f"[red]version mismatch[/red] {e}")
+            raise typer.Exit(code=1) from e
 
-    with tempfile.NamedTemporaryFile(
-        "w", suffix="-attest.lean", delete=False, encoding="utf-8"
-    ) as f:
-        f.write(inline)
-        proof_file = Path(f.name)
-    try:
-        proc = subprocess.run(
-            [backend.executable, proof_file.name],
-            capture_output=True,
-            text=True,
-            check=False,
-            env=backend.env(),
-            timeout=120,
-            cwd=proof_file.parent,
-        )
-    finally:
-        proof_file.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w", suffix="-attest.lean", delete=False, encoding="utf-8"
+        ) as f:
+            f.write(inline)
+            proof_file = Path(f.name)
+        try:
+            proc = subprocess.run(
+                [backend.executable, proof_file.name],
+                capture_output=True,
+                text=True,
+                check=False,
+                env=backend.env(),
+                timeout=120,
+                cwd=proof_file.parent,
+            )
+        finally:
+            proof_file.unlink(missing_ok=True)
+        exit0 = proc.returncode == 0
+        output = (proc.stdout or "") + (proc.stderr or "")
+        computed = kernel_hash(inline)
+        toolchain_label = TOOLCHAIN_ID
 
-    computed = kernel_hash(inline)
-    exit0 = proc.returncode == 0
     checks: list[tuple[str, bool]] = [("kernel exit-0", exit0)]
-    expected = recorded or expect_hash
-    if expected is not None:
-        checks.append(("kernel hash match", computed == expected))
-    table = Table(title=f"attestation replay ({TOOLCHAIN_ID})")
+    if recorded is not None:
+        checks.append(("kernel hash match", computed == recorded))
+    if expect_hash is not None:
+        checks.append(("expected hash match", computed == expect_hash))
+    table = Table(title=f"attestation replay ({toolchain_label})")
     table.add_column("check")
     table.add_column("result")
     for name, ok in checks:
@@ -527,7 +578,8 @@ def attest(
     table.add_row("kernel_hash", computed)
     console.print(table)
     if not all(ok for _, ok in checks):
-        err.print((proc.stdout or "") + (proc.stderr or ""))
+        if output:
+            err.print(output)
         raise typer.Exit(code=1)
     typer.echo("attestation verified; the pinned kernel accepts this proof file offline")
 
@@ -592,7 +644,7 @@ def check_esbmc_cmd(
     try:
         result = run_esbmc_check(harnesses, timeout_s=timeout_s, multi_property=multi_property)
     except EsbmcNotInstalled as e:
-        err.print(f"[yellow]skip[/yellow] ESBMC is not installed (pin: PINNED_ESBMC): {e}")
+        err.print(f"[yellow]skip[/yellow] ESBMC is not installed (pin: {PINNED_ESBMC}): {e}")
         raise typer.Exit(code=0) from None
     except EsbmcVersionMismatch as e:
         err.print(f"[red]version mismatch[/red] {e}")
@@ -618,12 +670,17 @@ def check_esbmc_cmd(
         )
     console.print(table)
     traces = len(result.counterexamples)
+    verified = sum(
+        1 for v in result.run.verdicts if (v.note or "").startswith("model-checking: verified")
+    )
+    esbmc_cls = "G1" if verified else "G0"
     counts: dict[str, int] = {}
     for diag in result.diagnostics:
         counts[diag.kind] = counts.get(diag.kind, 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no diagnostics"
     typer.echo(
-        f"run stored; ledger G1 appended (model-checking run record; {traces} trace(s); {summary})"
+        f"run stored; ledger {esbmc_cls} appended (model-checking run record; "
+        f"{traces} trace(s); {summary})"
     )
 
 
@@ -717,6 +774,52 @@ def import_strata_cmd(
         raise typer.Exit(code=1)
 
 
+@app.command("import-verus")
+def import_verus_cmd(
+    files: list[Path] = typer.Argument(
+        ..., exists=True, readable=True, help="Verus/Rust artifacts (.rs)."
+    ),
+    out: Path | None = typer.Option(None, "--out", help="Write artifact JSONs here."),
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+) -> None:
+    """Verus/Rust scalar-contract subset -> I2/I3/I4 (import only, ADR 0009).
+
+    Vendor-TCB caveat: Verus uses its own VC generation and z3 4.16.0; imported
+    obligations carry guarantees only from UVIL's own backends (`uvil check`).
+    """
+    from ..adapters.verus.importer import import_verus
+
+    store = ContentStore(_store_dir(state)) if out is None else None
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+    any_procedure = False
+    for file in files:
+        result = import_verus(file.read_text(encoding="utf-8"), filename=file.name)
+        for d in result.diagnostics:
+            err.print(f"[red]I7 {d.kind} diagnostic[/red] {file}:{d.loc.line}: {d.native_message}")
+        if not result.procedures and result.diagnostics:
+            raise typer.Exit(code=1)
+        any_procedure = any_procedure or bool(result.procedures)
+        for proc in result.procedures.values():
+            for model in (proc.program, proc.spec, *proc.obligations):
+                if store is not None:
+                    typer.echo(store.put_artifact(model))
+                else:
+                    assert out is not None
+                    payload = {
+                        "uvil_type": model.uvil_type,
+                        "schema_version": model.schema_version,
+                        "artifact": model.model_dump(mode="json"),
+                    }
+                    name = f"{proc.name}.{model.uvil_type}.{len(list(out.iterdir()))}.json"
+                    text = json.dumps(payload, indent=2, sort_keys=True)
+                    (out / name).write_text(text, encoding="utf-8")
+                    console.print(f"wrote {out / name}")
+    if not any_procedure:
+        err.print("[red]error[/red] no procedures imported")
+        raise typer.Exit(code=1)
+
+
 @app.command("check-isabelle")
 def check_isabelle_cmd(
     files: list[Path] = typer.Argument(
@@ -757,7 +860,7 @@ def check_isabelle_cmd(
     try:
         result = run_isabelle_check(obligations, check_timeout_s=timeout_s)
     except IsabelleNotInstalled as e:
-        err.print(f"[yellow]skip[/yellow] Isabelle is not installed (pin: PINNED_ISABELLE): {e}")
+        err.print(f"[yellow]skip[/yellow] Isabelle is not installed (pin: {PINNED_ISABELLE}): {e}")
         raise typer.Exit(code=0) from None
     except IsabelleVersionMismatch as e:
         err.print(f"[red]version mismatch[/red] {e}")
@@ -788,6 +891,321 @@ def check_isabelle_cmd(
         f"run stored; ledger {'G1' if attested else 'G0'} appended "
         f"({attested} HOL-attested; {downgrades} measured downgrade(s))"
     )
+
+
+@app.command("record-translator")
+def record_translator_cmd(
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+) -> None:
+    """Record the D1 verified-translator evidence (check/translator.py).
+
+    Kernel-checks `lean/UVIL/Core.lean` under the pinned toolchain and records
+    the kernel-checked I9 + the G1 ledger entry committing to the exact file
+    bytes + toolchain id. G3 classification requires this evidence to be live
+    (condition 4). Idempotent at the CAS. Skips cleanly (exit 0) when elan is
+    not installed; hard-errors when the pinned kernel rejects the file.
+    """
+    from ..adapters.lean.backend import PINNED_LEAN, LeanVersionMismatch
+    from ..check.translator import TranslatorNotInstalled, translator_evidence
+
+    store = ContentStore(_store_dir(state))
+    try:
+        ref = translator_evidence(store, _load_ledger(state))
+    except TranslatorNotInstalled as e:
+        err.print(f"[yellow]skip[/yellow] Lean is not installed (pin: {PINNED_LEAN}): {e}")
+        raise typer.Exit(code=0) from None
+    except LeanVersionMismatch as e:
+        err.print(f"[red]version mismatch[/red] {e}")
+        raise typer.Exit(code=1) from e
+    typer.echo(f"D1 verified-translator evidence recorded: {ref}")
+
+
+# Pre-registered X10/X11 targets (EXPERIMENTS.md §12/§13) - enforced by this
+# command itself, X3-precedent (bench): a missed target fails loud, exit 1.
+CHAIN_RATE_TARGET = 1.0
+COVERAGE_TARGET = 1.0
+G3_SCOPE_TARGET = 1.0
+
+# repo layout pin (same discipline as check.translator.core_lean_path):
+# src/uvil/cli/main.py -> parents[3] = the UVIL project root
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _manifest_obligation_refs(manifest_path: Path, corpus_dir: Path) -> dict[str, str]:
+    """Resolve a curated expected.json whitelist (obligation identities) to
+    the canonical obligation artifact refs, by re-importing the manifest's
+    Boogie files (deterministic import - the same discipline as
+    `uvil corpus verify`). Fails loud when any entry cannot be resolved."""
+    from ..adapters.boogie.lower import import_module as boogie_import
+    from ..store import obligation_identity_for
+
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected: dict[str, dict[str, str]] = data["expected"]
+    by_file: dict[str, list[tuple[str, str]]] = {}
+    for obl_id, entry in expected.items():
+        by_file.setdefault(entry["boogie_file"], []).append((obl_id, entry["proc"]))
+
+    refs: dict[str, str] = {}
+    for rel in sorted(by_file):
+        path = corpus_dir / rel
+        if not path.exists():
+            err.print(f"[red]error[/red] manifest Boogie file not found: {path}")
+            raise typer.Exit(code=1)
+        result = boogie_import(path.read_text(encoding="utf-8"), filename=path.name)
+        if not result.ok:
+            err.print(f"[red]error[/red] manifest Boogie file failed to import: {path}")
+            raise typer.Exit(code=1)
+        for obl_id, proc_name in by_file[rel]:
+            procs = [p for name, p in result.procedures.items() if name == proc_name]
+            for proc in procs:
+                for obl in proc.obligations:
+                    ident = obligation_identity_for(obl)
+                    if ident == obl_id:
+                        refs[obl_id] = artifact_id(obl)
+    missing = sorted(set(expected) - set(refs))
+    if missing:
+        err.print(
+            f"[red]error[/red] {len(missing)} manifest obligation(s) could not be "
+            f"resolved from {corpus_dir} (deterministic import mismatch), e.g. {missing[0]}"
+        )
+        raise typer.Exit(code=1)
+    return refs
+
+
+@app.command("guarantees")
+def guarantees_cmd(
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+    emit: bool = typer.Option(
+        False,
+        "--emit",
+        help=(
+            "Append the earned G3/G4 ledger entries (without it: classify and "
+            "print only - a dry run). Exit 1 when the G4 bar fails."
+        ),
+    ),
+    json_out: bool = typer.Option(
+        False, "--json", help="Print the classification summary JSON only."
+    ),
+    scope_manifest: Path | None = typer.Option(
+        None,
+        "--scope-manifest",
+        exists=True,
+        help=(
+            "Curated expected.json whitelist restricting the G4 scope "
+            "(obligation identities are resolved against the Boogie corpus)."
+        ),
+    ),
+    corpus_dir: Path | None = typer.Option(
+        None,
+        "--corpus-dir",
+        exists=True,
+        help="Boogie corpus root for --scope-manifest resolution (default: corpora/boogie).",
+    ),
+    certify: bool = typer.Option(
+        False,
+        "--certify",
+        help=(
+            "ADR 0012: emit the structured certificate for this classification "
+            "and kernel-check it with the pinned Lean toolchain "
+            "(lean4-guarantee-checker). Skips cleanly (exit 0) without elan; "
+            "HARD-ERRORS when the kernel rejects a claim (fail loud). Records "
+            "the acceptance as a G1 ledger entry over the certification."
+        ),
+    ),
+) -> None:
+    """Classify the state's guarantee chain (G0-G4) - offline, deterministic.
+
+    Applies the G3 rule per obligation (ADR 0011: G2 base + lossless SMT
+    boundary + chain integrity + live D1 evidence + z3/Lean consistency) and
+    the G4 rule over the constructive scope (every in-scope obligation
+    decided, discharged-in-scope at G3, refuted-in-scope witnessed). Withheld
+    G4s are reported with their blocker list - withholding is a result, not
+    an error; the pre-registered targets are enforced with exit 1.
+    """
+    from ..check.guarantees import classify_state, record_chain
+
+    store = ContentStore(_store_dir(state))
+    ledger = _load_ledger(state)
+    manifest_refs: dict[str, str] | None = None
+    if scope_manifest is not None:
+        default_corpus = _REPO_ROOT / "corpora" / "boogie"
+        manifest_refs = _manifest_obligation_refs(
+            scope_manifest, corpus_dir if corpus_dir is not None else default_corpus
+        )
+    classification = classify_state(
+        store, ledger, manifest_refs=set(manifest_refs.values()) if manifest_refs else None
+    )
+    cert_bundle = None
+    if certify:
+        from ..adapters.lean.backend import PINNED_LEAN, LeanNotInstalled, LeanVersionMismatch
+        from ..check.certificates import CERTIFICATES_TARGET_KIND
+        from ..check.certificates import certify as run_certify
+
+        try:
+            cert_bundle = run_certify(classification)
+        except LeanNotInstalled as e:
+            err.print(f"[yellow]skip[/yellow] Lean is not installed (pin: {PINNED_LEAN}): {e}")
+            raise typer.Exit(code=0) from None
+        except LeanVersionMismatch as e:
+            err.print(f"[red]version mismatch[/red] {e}")
+            raise typer.Exit(code=1) from e
+
+    appended = record_chain(classification, store, ledger, state=state) if emit else []
+
+    cert_digest: str | None = None
+    cert_path: Path | None = None
+    cert_already_recorded = False
+    cert_n_obligations = 0
+    if cert_bundle is not None:
+        from ..artifacts.translation import Residuals, Translation
+
+        cert, cert_source, cert_digest = cert_bundle
+        cert_n_obligations = len(cert.obligations)
+        cert_path = state / "guarantees-cert.json"
+        cert_path.write_text(cert.to_json_text(), encoding="utf-8")
+        cert_lean_path = state / "guarantees-cert.lean"
+        cert_lean_path.write_text(cert_source, encoding="utf-8", newline="\n")
+        cert_i9 = Translation(
+            source_artifact="uvil:guarantees-cert@1:state",
+            target_artifact=f"lean:UVIL/Certificates.lean:{cert_digest}",
+            source_kind="guarantee-classification",
+            target_kind=CERTIFICATES_TARGET_KIND,
+            mapping=[
+                {
+                    "verifier": "lean/UVIL/Certificates.lean",
+                    "entry": "Uvil.verifyCertificate",
+                    "obligations": str(cert_n_obligations),
+                }
+            ],
+            soundness_discipline="kernel-checked",
+            residuals=Residuals(),
+            notes=(
+                "ADR 0012 kernel-checked guarantee certificate; offline replay: "
+                f"uvil attest {cert_lean_path} --expect-hash {cert_digest}"
+            ),
+        )
+        cert_ref = store.put_artifact(cert_i9)
+        if any(cert_ref in e.artifact_refs for e in ledger.entries()):
+            cert_already_recorded = True
+        else:
+            ledger.append(
+                [cert_ref],
+                guarantee_class="G1",
+                attestation=Attestation(
+                    tool="lean4",
+                    version=PINNED_LEAN,
+                    kernel_hash=cert_digest,
+                    detail=(
+                        f"kernel-checked guarantee certificate (ADR 0012, target kind "
+                        f"{CERTIFICATES_TARGET_KIND}): verifyCertificate over "
+                        f"{cert_n_obligations} obligation(s) accepted by the pinned "
+                        "kernel; offline-replayable via uvil attest on guarantees-cert.lean"
+                    ),
+                ),
+            )
+
+    if json_out:
+        rate = classification.chain_integrity_rate()
+        payload: dict[str, object] = {
+            "counts": classification.counts,
+            "lean_attested": classification.lean_attested,
+            "chain_integrity_rate": rate,
+            "scope": len(classification.scope_ids),
+            "decided": classification.decided,
+            "g4_emitted": classification.g4_emitted,
+            "g4_blockers": classification.g4_blockers,
+            "appended": len(appended),
+        }
+        if cert_digest is not None and cert_path is not None:
+            payload["certified"] = cert_digest
+            payload["certificate_file"] = str(cert_path)
+            payload["certificate_lean_file"] = str(state / "guarantees-cert.lean")
+            payload["certificate_obligations"] = cert_n_obligations
+        if manifest_refs is not None and classification.scope_ids:
+            g3_scope = sum(1 for e in classification.entries if e.scope and e.cls == "G3")
+            payload["coverage"] = classification.decided / len(classification.scope_ids)
+            payload["g3_rate_in_scope"] = (
+                g3_scope / classification.decided if classification.decided else 0.0
+            )
+        typer.echo(json.dumps(payload, sort_keys=True, indent=2))
+    else:
+        if cert_digest is not None and cert_path is not None:
+            if cert_already_recorded:
+                typer.echo(f"certificate already recorded ({cert_digest}); ledger unchanged")
+            else:
+                typer.echo(
+                    f"certificate kernel-checked ({cert_n_obligations} obligations): {cert_digest}"
+                )
+            typer.echo(f"cert state file: {cert_path}")
+        table = Table(title="guarantee classification (offline, ledger-derived)")
+        table.add_column("obligation")
+        table.add_column("class")
+        table.add_column("scope")
+        table.add_column("reasons")
+        for entry in classification.entries:
+            table.add_row(
+                entry.ref.rsplit(":", 1)[-1][:16],
+                entry.cls,
+                "yes" if entry.scope else "-",
+                ("; ".join(entry.reasons))[:80] if entry.reasons else "-",
+            )
+        console.print(table)
+        counts = classification.counts
+        summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+        typer.echo(f"counts: {summary} | lean-attested={classification.lean_attested}")
+        rate = classification.chain_integrity_rate()
+        if rate is not None:
+            typer.echo(
+                f"chain-integrity rate (G3 / lean-attested): {rate:.3f} "
+                f"(target {CHAIN_RATE_TARGET})"
+            )
+        if manifest_refs is not None and classification.scope_ids:
+            coverage = classification.decided / len(classification.scope_ids)
+            g3_scope = sum(1 for e in classification.entries if e.scope and e.cls == "G3")
+            g3_rate = g3_scope / classification.decided if classification.decided else 0.0
+            typer.echo(
+                f"scope |S|={len(classification.scope_ids)} decided={classification.decided} "
+                f"coverage={coverage:.3f} (target {COVERAGE_TARGET}) "
+                f"G3-in-scope rate={g3_rate:.3f} (target {G3_SCOPE_TARGET})"
+            )
+        if classification.g4_emitted:
+            console.print("[green]G4 emitted[/green] (fragment-conditional completeness)")
+        else:
+            console.print(
+                f"[yellow]G4 withheld[/yellow]: {len(classification.g4_blockers)} blocker(s)"
+            )
+            for blocker in classification.g4_blockers[:10]:
+                err.print(f"  [red]blocker[/red] {blocker}")
+            if len(classification.g4_blockers) > 10:
+                err.print(f"  ... and {len(classification.g4_blockers) - 10} more")
+        if emit:
+            typer.echo(f"ledger: {len(appended)} entr(y|ies) appended by this run")
+
+    failed = False
+    rate = classification.chain_integrity_rate()
+    if rate is not None and rate < CHAIN_RATE_TARGET:
+        err.print(f"[red]FAILED[/red] chain-integrity rate {rate:.3f} < target {CHAIN_RATE_TARGET}")
+        failed = True
+    if manifest_refs is not None:
+        if not classification.scope_ids:
+            err.print(
+                "[red]FAILED[/red] scope manifest resolved but the constructive scope is empty"
+            )
+            failed = True
+        else:
+            coverage = classification.decided / len(classification.scope_ids)
+            if coverage < COVERAGE_TARGET:
+                err.print(
+                    f"[red]FAILED[/red] scope coverage {coverage:.3f} < target {COVERAGE_TARGET}"
+                )
+                failed = True
+    if emit and not classification.g4_emitted:
+        err.print("[red]FAILED[/red] G4 bar not met (--emit); blockers listed above")
+        failed = True
+    if failed:
+        raise typer.Exit(code=1)
+    if not json_out:
+        typer.echo("guarantees ok: targets met")
 
 
 @app.command("bench")
@@ -923,7 +1341,7 @@ def corpus_verify(
     ]
 
     from ..adapters.boogie.lower import import_module as boogie_import
-    from ..store import obligation_identity
+    from ..store import obligation_identity_for
 
     problems = 0
     seen: set[str] = set()
@@ -941,13 +1359,7 @@ def corpus_verify(
             continue
         for proc in result.procedures.values():
             for obl in proc.obligations:
-                obl_id = obligation_identity(
-                    spec=obl.spec_ref,
-                    semantics_model=obl.semantics_model,
-                    program_fragment=proc.program.fragment or proc.name,
-                    profile_version=obl.target_profile.rsplit("@", 1)[-1],
-                    sequent=obl.sequent,
-                )
+                obl_id = obligation_identity_for(obl)
                 seen.add(obl_id)
                 if obl_id not in expected:
                     err.print(f"[red]unknown identity[/red] {path}/{proc.name}")
@@ -988,16 +1400,28 @@ def ledger_append(
 
 
 @ledger_app.command("verify")
-def ledger_verify(state: Path = typer.Option(DEFAULT_STATE, help="State directory.")) -> None:
+def ledger_verify(
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+    expect_head: str | None = typer.Option(
+        None,
+        "--expect-head",
+        help=(
+            "The entry_hash the chain must end at (an external anchor): "
+            "without it, deleting the LAST entries leaves a valid shorter "
+            "chain that verifies clean; with it, truncation is caught too."
+        ),
+    ),
+) -> None:
     """Verify the ledger hash chain (tamper evidence)."""
     ledger = _load_ledger(state)
-    defects = ledger.verify()
+    defects = ledger.verify(expected_head=expect_head)
     if defects:
         for d in defects:
             err.print(f"[red]DEFECT[/red] {d}")
         raise typer.Exit(code=1)
     count = len(ledger.entries())
-    console.print(f"[green]ok[/green] ledger intact ({count} entries, chain verified)")
+    anchor = ", head anchored" if expect_head else ""
+    console.print(f"[green]ok[/green] ledger intact ({count} entries, chain verified{anchor})")
 
 
 @ledger_app.command("diff")

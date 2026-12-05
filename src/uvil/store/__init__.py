@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .cas import ContentStore
-from .identity import obligation_identity
+from .identity import obligation_identity, obligation_identity_for
 from .merkle import merkle_branches, merkle_root, merkle_verify
 
 __all__ = [
@@ -12,4 +12,5 @@ __all__ = [
     "merkle_root",
     "merkle_verify",
     "obligation_identity",
+    "obligation_identity_for",
 ]

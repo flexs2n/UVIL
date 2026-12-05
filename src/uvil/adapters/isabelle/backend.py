@@ -59,6 +59,7 @@ class IsabelleVerdict:
     theory_digest: str
     time_ms: int | None
     native_output: str | None
+    theory_content: str = ""
 
 
 def isabelle_status(verdict: IsabelleVerdict) -> ObligationStatus:
@@ -157,6 +158,7 @@ class IsabelleBackend:
                     theory_digest=digest,
                     time_ms=elapsed_ms // len(theorems),
                     native_output=None,
+                    theory_content=theory,
                 )
                 for _ in theorems
             ]
@@ -180,6 +182,7 @@ class IsabelleBackend:
             theory_digest=kernel_hash(theory),
             time_ms=elapsed_ms,
             native_output=None if exit0 else output,
+            theory_content=theory,
         )
 
     @staticmethod

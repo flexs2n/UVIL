@@ -29,11 +29,15 @@ Documented boundary (mirrors the Lean encoder's discovery-pinned subset):
 
 from __future__ import annotations
 
+import re
+
 from ...artifacts import Obligation, artifact_id
 from ...artifacts.terms import Term, term_vars, to_smt
-from ..lean.encode import _pin_constants
+from ..lean.encode import _havoc_rename_map, _pin_constants
 
 TARGET_KIND = "isabelle-hol-theorem"
+
+_VALID_HOL_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
 
 # var_sorts values that have a HOL rendering (SMT sort string -> HOL type).
 _HOL_SORTS = {"Int": "int", "Bool": "bool"}
@@ -78,11 +82,18 @@ def _int_const(value: int) -> str:
 
 
 class _HolEncoder:
-    def __init__(self, var_sorts: dict[str, str]) -> None:
+    def __init__(self, var_sorts: dict[str, str], rename: dict[str, str] | None = None) -> None:
         self._sorts = var_sorts
+        self._rename = rename or {}
+
+    def ident(self, name: str, frag: Term) -> str:
+        rendered = self._rename.get(name, name)
+        if not _VALID_HOL_IDENT.match(rendered):
+            raise _unsupported(f"variable name {name!r} is not a valid HOL identifier", frag)
+        return rendered
 
     def sort_of(self, name: str) -> str:
-        sort = self._sorts.get(name, "int")
+        sort = self._sorts.get(name, "Int")
         if sort not in _HOL_SORTS:
             raise _unsupported(
                 f"variable {name!r} has unsupported sort {sort!r}",
@@ -97,7 +108,7 @@ class _HolEncoder:
 
         if op == "var":
             name = args[0] if args and isinstance(args[0], str) else "?"
-            return name, self.sort_of(name)
+            return self.ident(name, t), self.sort_of(name)
 
         if op == "const":
             value = args[0] if args else None
@@ -184,7 +195,7 @@ class _HolEncoder:
             name = args[0] if args and isinstance(args[0], str) else "?"
             sort = self.sort_of(name)
             if sort == _BOOL:
-                return name  # a bool atom is its own proposition in HOL
+                return self.ident(name, t)  # a bool atom is its own proposition in HOL
             raise _unsupported(f"bare {sort} variable in proposition position", t)
 
         if op == "const":
@@ -199,7 +210,7 @@ class _HolEncoder:
                 raise _unsupported(f"{op!r} requires term operands", t)
             if op == "not":
                 return f"(\\<not> {parts[0]})"
-            sep = {"and": " \\<and> ", "or": " \\<or> ", "implies": " \\<longrightarrow>"}[op]
+            sep = {"and": " \\<and> ", "or": " \\<or> ", "implies": " \\<longrightarrow> "}[op]
             return "(" + sep.join(parts) + ")"
 
         if op in ("eq", "neq", "lt", "le", "gt", "ge"):
@@ -224,9 +235,12 @@ class _HolEncoder:
                     "quantifier body must be a single Int comparison",
                     t,
                 )
-            inner = _HolEncoder({**self._sorts, name: sort})
-            binder = {"int": f"{name}::int", "bool": f"{name}::bool"}[sort]
-            return f"(\\<And>{binder}. {inner.prop(body)})"
+            inner_rename = {k: v for k, v in self._rename.items() if k != name}
+            inner = _HolEncoder({**self._sorts, name: sort}, rename=inner_rename)
+            bound_name = inner.ident(name, t)
+            hol_sort = _HOL_SORTS[sort]
+            qsym = "\\<forall>" if op == "forall" else "\\<exists>"
+            return f"({qsym}{bound_name}::{hol_sort}. {inner.prop(body)})"
 
         raise _unsupported(f"operator {op!r} has no HOL proposition encoding", t)
 
@@ -275,16 +289,18 @@ def hol_statement(obl: Obligation) -> tuple[str, str]:
     ADR 0005).
     """
     context, goal = _pin_constants(obl)
-    encoder = _HolEncoder(dict(obl.sequent.var_sorts))
+    names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
+    rename = _havoc_rename_map(names)
+    encoder = _HolEncoder(dict(obl.sequent.var_sorts), rename=rename)
 
     hypothesis_props = [encoder.prop(c) for c in context]
     goal_prop = encoder.prop(goal)
 
-    names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
     binders: list[str] = []
     for name in names:
         sort = encoder.sort_of(name)
-        binders.append(f"{name}::{sort}")
+        rendered = encoder.ident(name, Term(op="var", args=[name]))
+        binders.append(f"{rendered}::{sort}")
 
     body = goal_prop
     for hyp in reversed(hypothesis_props):

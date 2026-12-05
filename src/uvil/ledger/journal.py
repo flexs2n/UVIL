@@ -1,15 +1,19 @@
 """Append-only guarantee ledger (draft §5.5).
 
 Every entry records artifact refs, a guarantee class G0-G4, kernel/tool
-attestation, and an optional signature. Entries are hash-chained: each
+attestation, and an optional signature field (reserved for future signing;
+no cryptographic signer is wired in v0). Entries are hash-chained: each
 `entry_hash` commits to the entry body and the previous `entry_hash`, making the
-journal tamper-evident. Signing hooks (ed25519) are pluggable; the field exists
-from day one.
+journal tamper-evident. Appends are serialized via a cross-platform file lock.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +22,31 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..artifacts import sha256_hex
 
 GUARANTEE_CLASSES = ("G0", "G1", "G2", "G3", "G4")
+
+
+@contextmanager
+def _file_lock(lock_path: Path) -> Iterator[None]:
+    """Best-effort advisory cross-process lock (Windows msvcrt / POSIX fcntl)."""
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+b") as lock_file:
+        if sys.platform == "win32":
+            import msvcrt
+
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 class Attestation(BaseModel):
@@ -98,29 +127,38 @@ class Ledger:
             )
         if not artifact_refs:
             raise ValueError("ledger entries must reference at least one artifact")
-        existing = self.entries()
-        prev_hash = existing[-1].entry_hash if existing else None
-        seq = len(existing) + 1
-        ts = ts or datetime.now(UTC).isoformat()
-        entry_hash = compute_entry_hash(
-            seq, ts, artifact_refs, guarantee_class, attestation, signature, prev_hash
-        )
-        entry = LedgerEntry(
-            seq=seq,
-            ts=ts,
-            artifact_refs=artifact_refs,
-            guarantee_class=guarantee_class,
-            attestation=attestation,
-            signature=signature,
-            prev_hash=prev_hash,
-            entry_hash=entry_hash,
-        )
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(entry.model_dump_json() + "\n")
-        return entry
+        with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
+            existing = self.entries()
+            prev_hash = existing[-1].entry_hash if existing else None
+            seq = len(existing) + 1
+            ts = ts or datetime.now(UTC).isoformat()
+            entry_hash = compute_entry_hash(
+                seq, ts, artifact_refs, guarantee_class, attestation, signature, prev_hash
+            )
+            entry = LedgerEntry(
+                seq=seq,
+                ts=ts,
+                artifact_refs=artifact_refs,
+                guarantee_class=guarantee_class,
+                attestation=attestation,
+                signature=signature,
+                prev_hash=prev_hash,
+                entry_hash=entry_hash,
+            )
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(entry.model_dump_json() + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            return entry
 
-    def verify(self) -> list[str]:
-        """Recompute the hash chain. Returns list of defects; empty means intact."""
+    def verify(self, expected_head: str | None = None) -> list[str]:
+        """Recompute the hash chain. Returns list of defects; empty means intact.
+
+        `expected_head` (optional) is the entry_hash the chain is REQUIRED to
+        end at (an external anchor - e.g. recorded by CI or a replay run):
+        without it, truncating the LAST entries leaves a valid shorter chain
+        that verifies clean (the X15c ablation's recorded finding); with it,
+        truncation and tail-extension tampering are caught too."""
         defects: list[str] = []
         prev_hash: str | None = None
         for i, entry in enumerate(self.entries()):
@@ -140,6 +178,11 @@ class Ledger:
             if recomputed != entry.entry_hash:
                 defects.append(f"entry {entry.seq}: entry_hash mismatch (tampered)")
             prev_hash = entry.entry_hash
+        if expected_head is not None and prev_hash != expected_head:
+            defects.append(
+                f"head mismatch: chain ends at {prev_hash}, expected {expected_head} "
+                "(truncated or extended)"
+            )
         return defects
 
     def diff(self, other: Ledger) -> dict[str, list[str]]:

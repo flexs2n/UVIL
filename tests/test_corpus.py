@@ -17,7 +17,7 @@ from tests.fixtures import make_obligation  # noqa: E402
 from uvil.adapters.boogie.lower import import_module  # noqa: E402
 from uvil.adapters.smt.backends import verdict_status  # noqa: E402
 from uvil.check.core import SmtBackend  # noqa: E402
-from uvil.store import obligation_identity  # noqa: E402
+from uvil.store import obligation_identity, obligation_identity_for  # noqa: E402
 
 CORPUS_DIR = REPO_ROOT / "corpora" / "boogie"
 EXPECTED: dict[str, Any] = json.loads((CORPUS_DIR / "expected.json").read_text(encoding="utf-8"))
@@ -71,13 +71,8 @@ def test_corpus_verdict_matches_expected(obl_id: str) -> None:
 
 def _identity_of(proc, o) -> str:
     """The generator's identity computation for one obligation."""
-    return obligation_identity(
-        spec=o.spec_ref,
-        semantics_model=o.semantics_model,
-        program_fragment=proc.program.fragment or proc.name,
-        profile_version=o.target_profile.rsplit("@", 1)[-1],
-        sequent=o.sequent,
-    )
+    del proc
+    return obligation_identity_for(o)
 
 
 @pytest.mark.slow

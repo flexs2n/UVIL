@@ -149,7 +149,11 @@ class EsbmcBackend:
         return version
 
     def run_source(
-        self, source: str, filename: str = "harness.c", timeout_s: float | None = None
+        self,
+        source: str,
+        filename: str = "harness.c",
+        timeout_s: float | None = None,
+        multi_property: bool = False,
     ) -> EsbmcVerdict:
         """Run ESBMC on one C harness; returns the verdict + raw JSON report.
 
@@ -162,7 +166,10 @@ class EsbmcBackend:
             workdir = Path(tmp)
             harness = workdir / Path(filename).name
             harness.write_text(source, encoding="utf-8", newline="\n")
-            args = [self.executable, "--generate-json-report", str(harness)]
+            args = [self.executable, "--generate-json-report"]
+            if multi_property:
+                args.append("--multi-property")
+            args.append(str(harness))
             start = time.perf_counter()
             try:
                 proc = subprocess.run(

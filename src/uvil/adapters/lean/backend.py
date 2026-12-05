@@ -89,7 +89,8 @@ def find_lean() -> str:
     found = shutil.which("lean")
     if found:
         return found
-    local = Path(os.environ.get("USERPROFILE", str(Path.home()))) / ".elan" / "bin" / "lean.exe"
+    exe_name = "lean.exe" if os.name == "nt" else "lean"
+    local = Path(os.environ.get("USERPROFILE", str(Path.home()))) / ".elan" / "bin" / exe_name
     if local.exists():
         return str(local)
     raise LeanNotInstalled(

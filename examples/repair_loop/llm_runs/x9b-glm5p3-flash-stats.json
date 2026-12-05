@@ -1,0 +1,147 @@
+{
+  "entries_per_run": 30,
+  "families": {
+    "parse-call": {
+      "between_item_var": 0.0,
+      "ci95": [
+        0.5655,
+        1.0
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.5655,
+        1.0
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 1.0,
+      "se": 0.0,
+      "successes": 5,
+      "wilson95": [
+        0.5655,
+        1.0
+      ],
+      "within_item_var": 0.0
+    },
+    "parse-if": {
+      "between_item_var": 0.0,
+      "ci95": [
+        0.5655,
+        1.0
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.5655,
+        1.0
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 1.0,
+      "se": 0.0,
+      "successes": 5,
+      "wilson95": [
+        0.5655,
+        1.0
+      ],
+      "within_item_var": 0.0
+    },
+    "parse-type": {
+      "between_item_var": 0.0,
+      "ci95": [
+        0.5655,
+        1.0
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.5655,
+        1.0
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 1.0,
+      "se": 0.0,
+      "successes": 5,
+      "wilson95": [
+        0.5655,
+        1.0
+      ],
+      "within_item_var": 0.0
+    },
+    "parse-uninterp": {
+      "between_item_var": 0.0,
+      "ci95": [
+        0.5655,
+        1.0
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.5655,
+        1.0
+      ],
+      "n_items": 5,
+      "n_tries": 5,
+      "rate": 1.0,
+      "se": 0.0,
+      "successes": 5,
+      "wilson95": [
+        0.5655,
+        1.0
+      ],
+      "within_item_var": 0.0
+    },
+    "wrong-constant": {
+      "between_item_var": 0.0,
+      "ci95": [
+        0.7225,
+        1.0
+      ],
+      "ci_method": "item-wilson95",
+      "item_wilson95": [
+        0.7225,
+        1.0
+      ],
+      "n_items": 10,
+      "n_tries": 10,
+      "rate": 1.0,
+      "se": 0.0,
+      "successes": 10,
+      "wilson95": [
+        0.7225,
+        1.0
+      ],
+      "within_item_var": 0.0
+    }
+  },
+  "flip": {
+    "flip_uids": [],
+    "n_flip_entries": 0,
+    "n_stable_entries": 30
+  },
+  "missing_entries": {},
+  "n_runs": 1,
+  "overall": {
+    "between_item_var": 0.0,
+    "ci95": [
+      0.8865,
+      1.0
+    ],
+    "ci_method": "item-wilson95",
+    "item_wilson95": [
+      0.8865,
+      1.0
+    ],
+    "n_items": 30,
+    "n_tries": 30,
+    "rate": 1.0,
+    "se": 0.0,
+    "successes": 30,
+    "wilson95": [
+      0.8865,
+      1.0
+    ],
+    "within_item_var": 0.0
+  },
+  "runs": [
+    "x9b-glm5p3-flash.jsonl"
+  ]
+}

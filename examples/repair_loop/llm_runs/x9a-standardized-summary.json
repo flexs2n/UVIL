@@ -1,0 +1,78 @@
+[
+  {
+    "arm": "native",
+    "claim_kept": 102,
+    "families": {
+      "parse-call": {
+        "claim_kept": 20,
+        "n": 20,
+        "successes": 20
+      },
+      "parse-if": {
+        "claim_kept": 20,
+        "n": 20,
+        "successes": 20
+      },
+      "parse-type": {
+        "claim_kept": 17,
+        "n": 20,
+        "successes": 17
+      },
+      "parse-uninterp": {
+        "claim_kept": 15,
+        "n": 15,
+        "successes": 15
+      },
+      "wrong-constant": {
+        "claim_kept": 30,
+        "n": 30,
+        "successes": 30
+      }
+    },
+    "llm_errors": 0,
+    "mean_latency_s": 11.98,
+    "model": "accounts/fireworks/models/glm-5p3-flash",
+    "successes": 102,
+    "total": 105,
+    "total_completion_tokens": 119229,
+    "total_prompt_tokens": 30402
+  },
+  {
+    "arm": "standardized",
+    "claim_kept": 102,
+    "families": {
+      "parse-call": {
+        "claim_kept": 20,
+        "n": 20,
+        "successes": 20
+      },
+      "parse-if": {
+        "claim_kept": 20,
+        "n": 20,
+        "successes": 20
+      },
+      "parse-type": {
+        "claim_kept": 17,
+        "n": 20,
+        "successes": 17
+      },
+      "parse-uninterp": {
+        "claim_kept": 15,
+        "n": 15,
+        "successes": 15
+      },
+      "wrong-constant": {
+        "claim_kept": 30,
+        "n": 30,
+        "successes": 30
+      }
+    },
+    "llm_errors": 0,
+    "mean_latency_s": 19.96,
+    "model": "accounts/fireworks/models/glm-5p3-flash",
+    "successes": 102,
+    "total": 105,
+    "total_completion_tokens": 118794,
+    "total_prompt_tokens": 41225
+  }
+]

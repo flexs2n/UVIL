@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from ..artifacts.base import canonical_json_bytes, sha256_hex
-from ..artifacts.obligation import Sequent
+from ..artifacts.obligation import Obligation, Sequent
 from ..artifacts.terms import Term
 
 
@@ -48,3 +48,15 @@ def obligation_identity(
         "sequent": _canonical_sequent(sequent.context, sequent.goal),
     }
     return "oblid:" + sha256_hex(canonical_json_bytes(payload))
+
+
+def obligation_identity_for(obl: Obligation) -> str:
+    """Single canonical obligation identity shared by corpus verification,
+    manifest resolution, and the M5 incremental protocol (R2)."""
+    return obligation_identity(
+        spec=obl.spec_ref,
+        semantics_model=obl.semantics_model,
+        program_fragment=obl.program_ref,
+        profile_version=obl.target_profile.rsplit("@", 1)[-1],
+        sequent=obl.sequent,
+    )

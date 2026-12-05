@@ -26,7 +26,12 @@ REPO_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "examples" / "agent_loop"))
 
-from agent import LLMRepairAgent, ScriptedReplayAgent  # noqa: E402
+from agent import (  # noqa: E402
+    AnthropicRepairAgent,
+    LLMRepairAgent,
+    ScriptedReplayAgent,
+    make_live_agent,
+)
 from loop import TRANSCRIPT_PATH, _assert_replay_matches, run_repair_loop  # noqa: E402
 
 TRANSCRIPT = json.loads(TRANSCRIPT_PATH.read_text(encoding="utf-8"))
@@ -60,10 +65,122 @@ def test_replay_reports_reuse_in_the_run_summary(tmp_path: Path) -> None:
 
 
 def test_live_llm_agent_is_env_gated(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("UVIL_AGENT_BASE_URL", raising=False)
-    monkeypatch.delenv("UVIL_AGENT_MODEL", raising=False)
+    for var in (
+        "UVIL_AGENT_BASE_URL",
+        "UVIL_AGENT_MODEL",
+        "FIREWORKS_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "UVIL_AGENT_PROVIDER",
+    ):
+        monkeypatch.delenv(var, raising=False)
     with pytest.raises(RuntimeError, match="UVIL_AGENT_BASE_URL"):
         LLMRepairAgent()
+
+
+def test_live_llm_agent_fireworks_preset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FIREWORKS_API_KEY + model, no explicit base URL: the Fireworks
+    inference endpoint (OpenAI-compatible) is the resolved default."""
+    monkeypatch.delenv("UVIL_AGENT_BASE_URL", raising=False)
+    monkeypatch.delenv("UVIL_AGENT_KEY", raising=False)
+    monkeypatch.setenv("FIREWORKS_API_KEY", "fw-test-key")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "accounts/fireworks/models/glm-5p3-flash")
+    agent = LLMRepairAgent()
+    assert agent.base_url == "https://api.fireworks.ai/inference/v1"
+    assert agent.model == "accounts/fireworks/models/glm-5p3-flash"
+
+
+def test_live_llm_agent_fireworks_key_falls_back_for_explicit_base_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An explicit UVIL_AGENT_BASE_URL still reuses FIREWORKS_API_KEY as the
+    bearer key when UVIL_AGENT_KEY is unset."""
+    monkeypatch.setenv("UVIL_AGENT_BASE_URL", "https://example.com/v1")
+    monkeypatch.delenv("UVIL_AGENT_KEY", raising=False)
+    monkeypatch.setenv("FIREWORKS_API_KEY", "fw-test-key")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "accounts/fireworks/models/glm-5p3-flash")
+    agent = LLMRepairAgent()
+    assert agent.base_url == "https://example.com/v1"
+    assert agent.key == "fw-test-key"
+
+
+def test_live_llm_agent_openai_preset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("UVIL_AGENT_BASE_URL", raising=False)
+    monkeypatch.delenv("UVIL_AGENT_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "gpt-4o")
+    agent = LLMRepairAgent()
+    assert agent.base_url == "https://api.openai.com/v1"
+    assert agent.key == "sk-test-key"
+
+
+def test_live_llm_agent_ollama_preset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """UVIL_AGENT_PROVIDER=ollama targets the local server's OpenAI-compatible
+    /v1 layer; no key is required."""
+    for var in (
+        "UVIL_AGENT_BASE_URL",
+        "UVIL_AGENT_KEY",
+        "FIREWORKS_API_KEY",
+        "OPENAI_API_KEY",
+        "OLLAMA_HOST",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "ollama")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "llama3.1:8b")
+    agent = LLMRepairAgent()
+    assert agent.base_url == "http://localhost:11434/v1"
+    assert agent.key == ""
+
+
+def test_live_llm_agent_ollama_host_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("UVIL_AGENT_BASE_URL", raising=False)
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:11500")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "llama3.1:8b")
+    agent = LLMRepairAgent()
+    assert agent.base_url == "http://127.0.0.1:11500/v1"
+
+
+def test_live_llm_agent_named_provider_wins_over_key_presence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With both keys present, the named provider decides; key presence alone
+    is only the fallback order."""
+    monkeypatch.delenv("UVIL_AGENT_BASE_URL", raising=False)
+    monkeypatch.delenv("UVIL_AGENT_KEY", raising=False)
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "openai")
+    monkeypatch.setenv("FIREWORKS_API_KEY", "fw-test-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "gpt-4o")
+    agent = LLMRepairAgent()
+    assert agent.base_url == "https://api.openai.com/v1"
+    assert agent.key == "sk-test-key"
+
+
+def test_factory_routes_anthropic(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("UVIL_AGENT_BASE_URL", raising=False)
+    monkeypatch.delenv("UVIL_AGENT_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-key")
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "claude-sonnet-4")
+    agent = make_live_agent()
+    assert isinstance(agent, AnthropicRepairAgent)
+    assert agent.base_url == "https://api.anthropic.com/v1"
+    assert agent.key == "sk-ant-test-key"
+    assert agent.max_tokens == 4096
+
+
+def test_factory_unknown_provider_fails_loud(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "midjourney")
+    with pytest.raises(RuntimeError, match="UVIL_AGENT_PROVIDER"):
+        make_live_agent()
+
+
+def test_anthropic_agent_requires_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("UVIL_AGENT_BASE_URL", "UVIL_AGENT_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "claude-sonnet-4")
+    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
+        AnthropicRepairAgent()
 
 
 @pytest.mark.skipif(

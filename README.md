@@ -43,36 +43,38 @@ records which soundness discipline applied. The design goals are:
    every verdict, the tool, its version, and what class of guarantee (G0 to
    G4) it carries. The journal is tamper-evident and machine-diffable.
 4. **Incremental checking.** Verdicts are cached under an obligation identity
-   (a hash over spec, semantics model, program fragment, and profile version,
-   pinned to the backend and tool version). Changed obligation sets are
-   summarized by a Merkle diff, so re-verification after spec, code, or
-   library churn re-solves only what changed.
+   (a hash over spec, semantics model, program fragment, profile version, and
+   canonical sequent, pinned to the backend, tool version, and discipline).
+   Changed obligation sets are summarized by a Merkle diff, so re-verification
+   after spec, code, or library churn re-solves only what changed.
 
 The full design specification, including the artifact schemas and the
-soundness rules (R1 to R4), is `draft.md` (sections 5 and 6) in the project
+soundness rules (R1 to R4), is `draft.md` (section 5) in the parent project
 root; architecture decisions are recorded in `docs/decisions/` (ADRs 0001 to
-0007). This kind of verified-infrastructure work has precedent at the
+0012). This kind of verified-infrastructure work has precedent at the
 compiler level, e.g. Vellvm, a formalization of LLVM IR in a proof assistant
 [2]; UVIL applies an interchange-layer approach to program-verification
 artifacts across heterogeneous backends instead.
 
 ## Prerequisites
 
-- **Python >= 3.12** and `pip`. This is the only hard requirement; the SMT
-  backend (z3 5.1.0) installs as a pip wheel with the extras.
+- **Python >= 3.12** and `pip`. The SMT backend (`z3-solver==5.1.0.0`) is
+  installed via the `[smt]` or `[dev]` extras (`pip install -e ".[dev]"`).
 
 All other backends are optional and skip-if-absent: the tests and CLI paths
 that need them skip cleanly when the tool is missing.
 
 | Tool | Used for | Pin | Enable via |
 |---|---|---|---|
-| z3-solver | SMT checking (primary backend) | `5.1.0.0` pip wheel | automatic |
-| elan / Lean 4 | kernel-attested Lean twins | toolchain `leanprover/lean4:v4.33.1` | on PATH or `~/.elan/bin` |
+| z3-solver | SMT checking (primary backend) | `5.1.0.0` pip wheel | `pip install -e ".[smt]"` (or `[dev]"` ) |
+| elan / Lean 4 | kernel-attested Lean twins + certificates | toolchain `leanprover/lean4:v4.33.1` | on PATH or `~/.elan/bin` |
 | Dafny | Dafny to Boogie import wrapper | `4.9.0` (dotnet tool) | on PATH |
-| cvc5 | second SMT backend (subprocess) | pinned binary | `UVIL_CVC5` env var |
-| ESBMC | model checking of C harnesses | `v8.5` binary | `UVIL_ESBMC` / PATH |
+| cvc5 | second SMT backend (subprocess) | `1.2.1` binary | `UVIL_CVC5` env var |
+| ESBMC | model checking of C harnesses | `v8.5` (`8.5.0`) binary | `UVIL_ESBMC` / PATH |
 | Pantograph REPL | warm-backend pool (protocol v2) | built from `lean/pool/` | `UVIL_PANTOGRAPH` |
-| Isabelle/HOL | HOL-twin attestation | Isabelle2025 bundle | `UVIL_ISABELLE` |
+| Isabelle/HOL | HOL-twin attestation + BEq | `Isabelle2025` bundle | `UVIL_ISABELLE` |
+| Strata / Strata-CLI | Strata dialect `.st` frontend & optional vendor run | `90f211c4` / `83dbf6f` | `UVIL_STRATA` (for `--vendor-verify`) |
+| Verus | Rust/Verus scalar-contract frontend (VeriContest) | `0.2026.09.06.8dea4a2` | `UVIL_VERUS` (optional comparison) |
 
 Pins are enforced: a present-but-mismatched tool version is a hard error,
 never a silent check under the wrong kernel (`docs/decisions/0002-tool-pinning.md`).
@@ -263,11 +265,20 @@ uvil get uvil:obligation@1:<hash>              # fetch back, byte-identical
 uvil schema obligation                         # JSON Schema for an artifact type
 uvil shadows spec.json                         # R4 vacuity probes over a spec's shadow set
 uvil render uvil:counterexample@1:<hash> --form human
+uvil translate path/to/file.dfy                # Dafny -> Boogie subset -> I2/I4
+uvil check-esbmc examples/forge_on_uvil/clamp.c --timeout-s 60
+uvil check-isabelle corpora/boogie/mod_reasoning.bpl
+uvil import-strata corpora/strata/generated/safe_00.st
+uvil import-verus corpora/vericontest/generated/safe_00.rs
+uvil record-translator                         # record D1 Core.lean preservation proof
+uvil guarantees --emit --certify               # classify G0-G4 + kernel-check cert
 uvil ledger verify                             # hash-chain tamper evidence
 ```
 
 End-to-end demos with walk-throughs live in `examples/` (`vec_push`,
-`dafny_to_cvc5`, `lean_attest`, `repair_loop`, `forge_on_uvil`); the versioned
+`dafny_to_cvc5`, `lean_attest`, `repair_loop`, `forge_on_uvil`, `agent_loop`,
+`naive_baseline`, `bespoke_baselines`, `transfer_repair`, `ablations`,
+`certify_x18`, `scaling_bench`, `twins_vs_translation`); the versioned
 corpora are documented in `corpora/README.md`.
 
 ## License
@@ -278,8 +289,12 @@ Distributed under the Apache License 2.0; see `LICENSE`.
 
 1. J. Wu, R. J. George, A. Anandkumar. ITPEval: Benchmarking Formal
    Translation Across Interactive Theorem Provers. arXiv:2607.19407 (2026).
-2. C. Bobot, J.-C. Filliâtre, C. Marché, A. Paskevich. Why3: Divide Your
-   Program and Conquer. VSTTE 2011.
-3. C. Barrett, P. Fontaine, C. Tinelli. The SMT-LIB Standard: Version 2.6.
+2. J. Zhao, S. Nagarakatte, M. M. K. Martin, S. Zdancewic. Formalizing the
+   LLVM Intermediate Representation for Verified Program Transformations
+   (Vellvm). POPL 2012.
+3. J.-C. Filliâtre, A. Paskevich. Why3 — Where Programs Meet Provers.
+   ESOP 2013, LNCS 7792, pp. 125–128.
+4. C. Barrett, P. Fontaine, C. Tinelli. The SMT-LIB Standard: Version 2.6.
    Technical report, University of Iowa.
+5. UVIL Design Specification (`../draft.md`, v0.1).
 

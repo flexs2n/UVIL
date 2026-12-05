@@ -32,11 +32,14 @@ PRESERVATION_LEMMA = "Uvil.Term.encodeLia_preserves"
 
 
 def core_lean_path(core_path: Path | None = None) -> Path:
-    """The Core.lean source; default = the in-repo Lake project module."""
+    """The Core.lean source; prefers the in-repo Lake module, falling back
+    to the wheel-bundled `uvil.lean_sources` resource (R5)."""
     if core_path is not None:
         return core_path
+    from ..lean_sources import resolve_lean_resource
+
     here = Path(__file__).resolve()
-    return here.parents[3] / "lean" / "UVIL" / "Core.lean"
+    return resolve_lean_resource(here.parents[3] / "lean" / "UVIL" / "Core.lean", "Core.lean")
 
 
 def translator_kernel_hash(core_text: str) -> str:

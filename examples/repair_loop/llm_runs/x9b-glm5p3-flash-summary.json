@@ -1,0 +1,116 @@
+[
+  {
+    "arm": "standardized",
+    "claim_kept": 23,
+    "families": {
+      "parse-call": {
+        "claim_kept": 2,
+        "n": 5,
+        "successes": 2
+      },
+      "parse-if": {
+        "claim_kept": 4,
+        "n": 5,
+        "successes": 4
+      },
+      "parse-type": {
+        "claim_kept": 4,
+        "n": 5,
+        "successes": 4
+      },
+      "parse-uninterp": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "wrong-constant": {
+        "claim_kept": 8,
+        "n": 10,
+        "successes": 8
+      }
+    },
+    "llm_errors": 0,
+    "mean_latency_s": 17.62,
+    "model": "accounts/fireworks/models/deepseek-v4-flash-0731",
+    "successes": 23,
+    "total": 30,
+    "total_completion_tokens": 80464,
+    "total_prompt_tokens": 11908
+  },
+  {
+    "arm": "standardized",
+    "claim_kept": 30,
+    "families": {
+      "parse-call": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "parse-if": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "parse-type": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "parse-uninterp": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "wrong-constant": {
+        "claim_kept": 10,
+        "n": 10,
+        "successes": 10
+      }
+    },
+    "llm_errors": 0,
+    "mean_latency_s": 10.26,
+    "model": "accounts/fireworks/models/glm-5p3-flash",
+    "successes": 30,
+    "total": 30,
+    "total_completion_tokens": 27043,
+    "total_prompt_tokens": 11567
+  },
+  {
+    "arm": "standardized",
+    "claim_kept": 30,
+    "families": {
+      "parse-call": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "parse-if": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "parse-type": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "parse-uninterp": {
+        "claim_kept": 5,
+        "n": 5,
+        "successes": 5
+      },
+      "wrong-constant": {
+        "claim_kept": 10,
+        "n": 10,
+        "successes": 10
+      }
+    },
+    "llm_errors": 0,
+    "mean_latency_s": 2.88,
+    "model": "accounts/fireworks/models/gpt-oss-120b",
+    "successes": 30,
+    "total": 30,
+    "total_completion_tokens": 10566,
+    "total_prompt_tokens": 14077
+  }
+]

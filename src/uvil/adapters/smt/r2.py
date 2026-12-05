@@ -95,6 +95,7 @@ def _strength_translation(
     missing_invariants: list[Term],
     dropped_notes: list[str],
     semantic: bool,
+    program_ref: str | None = None,
 ) -> Translation:
     residuals = missing_ensures + missing_invariants
     if residuals or dropped_notes:
@@ -122,6 +123,7 @@ def _strength_translation(
                     lowered,
                     missing_ensures=missing_ensures,
                     missing_invariants=missing_invariants,
+                    program_ref=program_ref,
                 )
             ],
         ),
@@ -140,6 +142,7 @@ def emit_residual_obligations(
     lowered: Specification,
     missing_ensures: list[Term] | None = None,
     missing_invariants: list[Term] | None = None,
+    program_ref: str | None = None,
 ) -> list[Obligation]:
     """Open I4 obligations for every missing clause counterpart (deterministic).
 
@@ -153,6 +156,7 @@ def emit_residual_obligations(
         missing_invariants = _missing_clauses(
             source.contracts.invariants, lowered.contracts.invariants
         )
+    prog_ref = program_ref or f"uvil:program@1:{'0' * 64}"
     pairs: tuple[tuple[str, list[Term]], ...] = (
         ("ensures", missing_ensures),
         ("invariants", missing_invariants),
@@ -163,7 +167,7 @@ def emit_residual_obligations(
             obligations.append(
                 Obligation(
                     spec_ref=artifact_id(source),
-                    program_ref=artifact_id(lowered),
+                    program_ref=prog_ref,
                     semantics_model=lowered.semantics_model,
                     sequent=Sequent(context=[], goal=clause),
                     theories=lowered.theories,

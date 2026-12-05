@@ -12,17 +12,17 @@ Live walkthrough: `examples/forge_on_uvil/`.
 | **Forge** | 3 (model checking / deduction / proving) | hand-built, pipeline-specific: each stage re-implements artifact plumbing + statement translation for its leg; none reusable outside the pipeline |
 | **UVIL** | ≤1 per backend, to a common core | each adapter maps ONE external tool's surface onto the shared artifact models (I1–I9); any pipeline over the same backends reuses them |
 
-UVIL backends and adapters (per-adapter Python LoC, `src/uvil/adapters/*`;
-recounted 2026-09-11 at M6 completion):
+UVIL backends and adapters (per-adapter raw Python LoC across `src/uvil/adapters/*/*.py`;
+recounted 2026-12-05 after Phase 1/2 soundness and pinning fixes; total 7568 LoC):
 
 | Adapter | LoC | Role | Capability notes |
 |---|---|---|---|
-| `boogie/` | 1657 | import frontend | documented Boogie subset parser + pinned Dafny wrapper; WP VCG (ADR 0008) joined the M1 assert-position discipline (`origin_backend` distinguishes them); common import shapes (`ImportResult`) REUSED by the Strata and Verus adapters |
-| `smt/` | 899 | backend | in-process z3 (pinned) + optional cvc5; total verdict mapping (unknown/timeout never discharge); I6 valuation counterexamples; R2 hook + D2 round-trip |
-| `lean/` | 1090 | second backend (ITP) | omega-subset encoder, pinned-kernel attestation (offline replay), BEq statement-faithfulness probe (G2), Pantograph warm pool (protocol v2) |
-| `esbmc/` | 1410 | backend (model checking, cross-language) | pinned release binary; total `esbmc_status` mapping — model-checking verdicts NEVER discharge/refute deductive obligations; JSON-report → I6 Trace (M2 pre-registered `esbmc-trace` format); documented C harness subset (obligation extraction only — ESBMC compiles the real source, untrusted); pointer/heap corpus families verified via ESBMC's own semantics (no Boogie lowering exists) |
+| `boogie/` | 1685 | import frontend | documented Boogie subset parser + pinned Dafny wrapper; WP VCG (ADR 0008, loop-head havoc) joined the M1 assert-position discipline (`origin_backend` distinguishes them); common import shapes (`ImportResult`) REUSED by the Strata and Verus adapters |
+| `smt/` | 950 | backend | in-process z3 (pinned) + optional cvc5 (pinned 1.2.1); total verdict mapping (unknown/timeout never discharge); I6 valuation counterexamples; R2 hook + D2 round-trip |
+| `lean/` | 1259 | second backend (ITP) | omega-subset encoder (incl. constant-bound `forall`), pinned-kernel attestation (offline replay), BEq statement-faithfulness probe (G2, binder-sort guarded), Pantograph warm pool (protocol v2) |
+| `esbmc/` | 1417 | backend (model checking, cross-language) | pinned release binary; total `esbmc_status` mapping — model-checking verdicts NEVER discharge/refute deductive obligations; JSON-report → I6 Trace (M2 pre-registered `esbmc-trace` format); documented C harness subset (obligation extraction only — ESBMC compiles the real source, untrusted); pointer/heap corpus families verified via ESBMC's own semantics (no Boogie lowering exists) |
 | `strata/` | 703 | import frontend (vendor-TCB caveat) | real pinned-checkout artifacts; reuses the boogie import shapes; vendor verdicts recorded verbatim as opaque I5 payloads (`independent=False`), never trusted for guarantees; live-CLI probe exercised (2026-09-11) |
-| `isabelle/` | 613 | backend (ITP) | HOL-facing boundary (the provably-agreeing fragment, structurally mirroring the Lean encoder); `isabelle build` session attestation; measured downgrade rate (lossy I9s), identical to the Lean slice; slice kernel-attested live (183/188, 2026-09-11) |
+| `isabelle/` | 784 | backend (ITP) | HOL-facing boundary (the provably-agreeing fragment, structurally mirroring the Lean encoder); `isabelle build` session attestation (full `.thy` replay); HOL BEq statement-equivalence probe (`beq.py`); measured downgrade rate (lossy I9s), identical to the Lean slice; slice kernel-attested live (Isabelle2025) |
 | `verus/` | 770 | import frontend (vendor-TCB caveat) | VeriContest scalar-contract subset (M6, ADR 0009); reuses the boogie import shapes; the NATIVE Verus verdict is the comparison arm recorded in `corpora/vericontest/expected.json` (run records, never I5); unbounded-Int harness abstraction (the ESBMC precedent) |
 
 Common core (shared by ALL adapters, written once): the I1–I9 artifact
@@ -41,3 +41,21 @@ frozen schemas.
   core, `independent=False` payloads); ESBMC verdicts are run records; ITP
   proofs are kernel attestations; SMT verdicts are solver verdicts (G1 —
   the certificate-checking upgrade path is M5+).
+
+## Bespoke baseline (X16, 2026-09-14)
+
+The controlled counterpart to the single walkthrough above: two
+**Forge-style hand-welded pipelines** (`examples/bespoke_baselines/`) doing
+the same walkthrough jobs — per-pipeline copies of the glue, no shared
+interfaces, exactly Forge's construction rule:
+
+| Pipeline | LoC | Jobs | Cross-fed failure mode (other pipeline's input) |
+|---|---|---|---|
+| `BespokeEsbmcPipeline` | 18 | clamp.c → ESBMC verdict + traces | `RuntimeError: ESBMC exited 6 without a verdict on clamp.bpl` (unstructured crash) |
+| `BespokeTwinPipeline` | 30 | clamp.bpl → z3 + Lean-twin check | bare `BoogieParseError` on a .c (no I7, no common record) |
+
+48 LoC buys 2 pipelines × 1 subject each, with unstructured/bare crashes on
+cross-fed inputs. The UVIL path's 5311 LoC (boogie+esbmc+lean+smt adapters;
+7568 total across all 7 adapters) buys every pipeline's reuse of all seven
+backends, with the failure modes classified (I7/mismatch) instead of bare crashes.
+Detail: X16 record, EXPERIMENTS.md §21.

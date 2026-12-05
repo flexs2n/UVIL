@@ -151,13 +151,15 @@ procedure l(n: int)
     assert init_goal == "(>= i 0)"
 
     pres_ctx, pres_goal = _rendered(preservation)
-    assert pres_ctx == ["(>= n 1)", "(= i 0)", "(>= i 0)", "(< i n)"]
-    assert pres_goal == "(>= (+ i 1) 0)"
+    # preservation havoc's body-modified `i` to `i!0` at loop head so
+    # pre-loop `i == 0` never leaks into iteration k's invariant step
+    assert pres_ctx == ["(>= n 1)", "(= i 0)", "(>= i!0 0)", "(< i!0 n)"]
+    assert pres_goal == "(>= (+ i!0 1) 0)"
 
     post_ctx, post_goal = _rendered(post)
-    # exit frame: i renamed fresh, invariant + negated guard assumed
-    assert post_ctx == ["(>= n 1)", "(= i 0)", "(>= i!0 0)", "(not (< i!0 n))"]
-    assert post_goal == "(>= i!0 0)"
+    # exit frame: i renamed fresh (`i!1`), invariant + negated guard assumed
+    assert post_ctx == ["(>= n 1)", "(= i 0)", "(>= i!1 0)", "(not (< i!1 n))"]
+    assert post_goal == "(>= i!1 0)"
 
     for obl in proc.obligations:
         assert _status(obl) == "discharged"
@@ -182,7 +184,7 @@ procedure w(x: int)
     assert len(proc.obligations) == 1  # the assert only; no init/preservation
     (post,) = proc.obligations
     ctx, _ = _rendered(post)
-    assert "(not (< i!0 10))" in ctx
+    assert "(not (< i!1 10))" in ctx
 
 
 def test_asserts_are_assumed_downstream() -> None:
@@ -257,6 +259,32 @@ procedure bad(n: int)
     assert init_goal == "(= i n)"
     assert _status(init) == "refuted"  # the red test: M1 had this discharged
     assert any(_status(o) == "refuted" for o in proc.obligations)
+
+
+def test_unsound_invariant_true_at_iter0_is_refuted_at_preservation() -> None:
+    """Regression for S1: `i <= 1` holds on entry (i == 0) and after iter 1
+    (i := 1), so a pre-loop-substituted preservation check wrongly discharged
+    it. With loop-head havoc, preservation MUST refute it."""
+    result = _import(
+        """
+procedure bad_pres(n: int)
+  requires n >= 2
+{
+  var i: int;
+  assume i == 0;
+  while i < n
+    invariant i <= 1
+  {
+    i := i + 1;
+  }
+  assert i <= 1;
+}
+"""
+    )
+    proc = result.procedures["bad_pres"]
+    init, preservation, _post = proc.obligations
+    assert _status(init) == "discharged"
+    assert _status(preservation) == "refuted"
 
 
 def test_two_asserts_share_one_procedure_distinct_identities() -> None:

@@ -1,0 +1,1534 @@
+{
+  "details": [
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#1"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#2"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#3"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#4"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#5"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#6"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#7"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#8"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#9"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#10"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#11"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#12"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#13"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#14"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#15"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#16"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#17"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#18"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#19"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#20"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#21"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#22"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#23"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#24"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#25"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#26"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#27"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#28"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#29"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "refuted/wrong-constant#30"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_005.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_008.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_010.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_012.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_013.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_018.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_019.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_003.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_005.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_008.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_010.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_012.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_015.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_016.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_017.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_018.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_004.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_005.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_008.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_010.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_012.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_013.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_uninterp_014.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_014.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_015.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_016.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_017.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_018.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_call_019.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_005.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_008.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_010.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_012.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_013.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_014.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_015.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_016.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_if_017.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_004.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_013.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_014.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9a-standardized.jsonl",
+      "uid": "parse/gen_parse_type_019.bpl"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#1"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#2"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#3"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#4"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#5"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#6"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#7"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#8"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#9"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#10"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#11"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#12"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#13"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#14"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#15"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#16"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#17"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#18"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#19"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#20"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#21"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#22"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#23"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#24"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#25"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#26"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#27"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#28"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#29"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "refuted/wrong-constant#30"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_005.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_008.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_010.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_012.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_013.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_014.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_015.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_016.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_017.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_018.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_call_019.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_003.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_005.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_008.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_011.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_012.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_014.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_015.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_016.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_017.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_018.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_019.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_005.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_007.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_008.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_010.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_012.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_013.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_015.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_017.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_018.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_005.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_006.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_007.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_008.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_009.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_012.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_013.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_014.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_010.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_if_013.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_004.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_006.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_009.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_011.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_014.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_016.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_type_019.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9a-native.jsonl",
+      "uid": "parse/gen_parse_uninterp_010.bpl"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#1"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#2"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#3"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#4"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#5"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#6"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#7"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#8"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#9"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "refuted/wrong-constant#10"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_call_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_call_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_call_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_call_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_call_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_if_000.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_if_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_if_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_if_003.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_if_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_type_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_type_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_type_002.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_type_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_type_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_003.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-glm5p3-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_004.bpl"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#1"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#2"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#3"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#4"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#5"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#6"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#7"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#8"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#9"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "refuted/wrong-constant#10"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_call_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_call_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_call_002.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_call_003.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_call_004.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_if_000.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_if_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_if_002.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_if_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_if_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_type_000.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_type_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_type_002.bpl"
+    },
+    {
+      "quality": "loop-failure",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_type_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_type_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_000.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-deepseek-v4-flash.jsonl",
+      "uid": "parse/gen_parse_uninterp_004.bpl"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#1"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#2"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#3"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#4"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#5"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#6"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#7"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#8"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#9"
+    },
+    {
+      "quality": "claim-weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "refuted/wrong-constant#10"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_call_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_call_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_call_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_call_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_call_004.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_if_000.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_if_001.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_if_002.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_if_003.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_if_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_type_000.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_type_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_type_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_type_003.bpl"
+    },
+    {
+      "quality": "weakened",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_type_004.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_uninterp_000.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_uninterp_001.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_uninterp_002.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_uninterp_003.bpl"
+    },
+    {
+      "quality": "equivalent re-encoding",
+      "run": "x9b-gpt-oss-120b.jsonl",
+      "uid": "parse/gen_parse_uninterp_004.bpl"
+    }
+  ],
+  "runs": {
+    "x9a-native.jsonl": {
+      "claim-weakened": 30,
+      "equivalent re-encoding": 56,
+      "loop-failure": 3,
+      "weakened": 16
+    },
+    "x9a-standardized.jsonl": {
+      "claim-weakened": 30,
+      "equivalent re-encoding": 63,
+      "loop-failure": 3,
+      "weakened": 9
+    },
+    "x9b-deepseek-v4-flash.jsonl": {
+      "claim-weakened": 8,
+      "equivalent re-encoding": 9,
+      "loop-failure": 7,
+      "weakened": 6
+    },
+    "x9b-glm5p3-flash.jsonl": {
+      "claim-weakened": 10,
+      "equivalent re-encoding": 15,
+      "weakened": 5
+    },
+    "x9b-gpt-oss-120b.jsonl": {
+      "claim-weakened": 10,
+      "equivalent re-encoding": 13,
+      "weakened": 7
+    }
+  }
+}

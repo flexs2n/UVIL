@@ -33,12 +33,37 @@ import re
 
 from ...artifacts import Obligation, Translation, artifact_id, sha256_hex
 from ...artifacts.translation import Residuals
-from .backend import LeanBackend
+from .backend import LeanBackend, LeanNotInstalled
 from .encode import TARGET_KIND, UnsupportedTermError, lean_statement
 
 BEQ_TARGET_KIND = "lean4-statement"
 
 _FORALL_PREFIX = re.compile(r"^∀\s*(?P<binders>(?:\([^()]+\)\s*)+),(?P<body>.*)$", re.DOTALL)
+_BINDER_GROUP = re.compile(r"\(([^()]+)\)")
+_FORBIDDEN_LEAN_TOKENS = re.compile(r":=|(?:\b(?:sorry|axiom|theorem|def|opaque|lemma)\b)")
+
+
+def _parse_lean_binders(binder_text: str) -> dict[str, str] | None:
+    """Parse `(a b : Int) (p : Bool)` into `{name: sort}`. Returns None if malformed."""
+    out: dict[str, str] = {}
+    pos = 0
+    for m in _BINDER_GROUP.finditer(binder_text):
+        if binder_text[pos : m.start()].strip():
+            return None
+        pos = m.end()
+        group = m.group(1).strip()
+        if ":" not in group:
+            return None
+        names_part, sort_part = group.split(":", 1)
+        sort = sort_part.strip()
+        names = names_part.split()
+        if not names or not sort:
+            return None
+        for name in names:
+            out[name] = sort
+    if binder_text[pos:].strip():
+        return None
+    return out
 
 
 def beq_theorem_name(goal: Obligation, statement: str) -> str:
@@ -57,13 +82,26 @@ def _split_binders(statement: str) -> tuple[str, str] | None:
     return match.group("binders").strip(), match.group("body").strip()
 
 
-def _probe_text(name: str, statement: str, sequent: str) -> str:
+def _probe_text(name: str, statement: str, sequent: str) -> str | None:
     """Build the biconditional probe with binders hoisted into theorem
-    parameters (discovery: parenthesized forall bodies are omega-invisible)."""
+    parameters (discovery: parenthesized forall bodies are omega-invisible).
+    Returns None when the candidate statement uses forbidden proof tokens or
+    binder types that disagree with the sequent (fail loud as lossy, S4)."""
+    if _FORBIDDEN_LEAN_TOKENS.search(statement):
+        return None
     stmt_split = _split_binders(statement)
     seq_split = _split_binders(sequent)
-    # the sequent's binders are authoritative: the statement must typecheck
-    # under them, else the probe compile-fails and comes back lossy
+    seq_map = _parse_lean_binders(seq_split[0]) if seq_split is not None else {}
+    if stmt_split is not None:
+        stmt_map = _parse_lean_binders(stmt_split[0])
+        if stmt_map is None or seq_map is None:
+            return None
+        for var_name, var_sort in stmt_map.items():
+            if var_name in seq_map and seq_map[var_name] != var_sort:
+                return None
+        # Also reject extra binders in candidate whose sorts aren't checked if sequent had binders
+        if seq_map and set(stmt_map) != set(seq_map):
+            return None
     binders, seq_body = seq_split if seq_split is not None else ("", sequent)
     stmt_body = stmt_split[1] if stmt_split is not None else statement
     params = f" {binders}" if binders else ""
@@ -107,10 +145,12 @@ def statement_equivalence(
         return lossy(f"obligation has no Lean encoding: {e.native_message}")
 
     probe = _probe_text(beq_theorem_name(goal, statement), statement, sequent)
+    if probe is None:
+        return lossy("candidate statement rejected by BEq binder/syntax guard")
     if backend is None:
         try:
             backend = LeanBackend()
-        except Exception as e:  # LeanNotInstalled / LeanVersionMismatch
+        except LeanNotInstalled as e:
             return lossy(f"probe could not run (backend unavailable): {e}")
 
     (verdict,) = backend.check_batch([probe])

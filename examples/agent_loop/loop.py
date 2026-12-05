@@ -18,9 +18,12 @@ Modes:
 - `--record`: run with `DemoRepairAgent` (the deterministic repairer that
   produced the committed transcript) and (re)write
   `transcript/transcript.json` from this real session.
-- `--live`: run with `LLMRepairAgent` (env-gated: UVIL_AGENT_BASE_URL /
-  UVIL_AGENT_MODEL / UVIL_AGENT_KEY); writes the same transcript shape so a
-  live LLM session can be committed the same way.
+- `--live`: run with the env-gated live LLM agent (`make_live_agent`):
+  `UVIL_AGENT_BASE_URL` / `UVIL_AGENT_MODEL` / `UVIL_AGENT_KEY` for any
+  OpenAI-compatible endpoint, provider presets `FIREWORKS_API_KEY` /
+  `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` (+ `UVIL_AGENT_MODEL`) /
+  `UVIL_AGENT_PROVIDER=ollama` for a local server; writes the same
+  transcript shape so a live LLM session can be committed the same way.
 
 The state directory is scratch (cache + ledger - reproducible run state, not
 evidence); the committed evidence is the transcript plus the program files.
@@ -124,11 +127,11 @@ def main() -> int:
     mode.add_argument("--live", action="store_true", help="record with the env-gated LLM agent")
     args = parser.parse_args()
 
-    from agent import DemoRepairAgent, LLMRepairAgent, ScriptedReplayAgent
+    from agent import DemoRepairAgent, ScriptedReplayAgent, make_live_agent
 
     source = args.program.read_text(encoding="utf-8")
     if args.live or args.record:
-        agent = LLMRepairAgent() if args.live else DemoRepairAgent()
+        agent = make_live_agent() if args.live else DemoRepairAgent()
         # a transcript is only reproducible if it was recorded against a FRESH
         # state: reused/recomputed numbers describe the run from an empty cache
         with tempfile.TemporaryDirectory(prefix="uvil-agent-loop-") as fresh:

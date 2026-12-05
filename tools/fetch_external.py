@@ -20,6 +20,7 @@ that the committed copies never change (verbatim upstream text).
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -41,7 +42,10 @@ UPSTREAM_DIR = EXTERNAL_DIR / "upstream"
 OUT_SAMPLE_DIR = EXTERNAL_DIR / "upstream_out"
 PROVENANCE_PATH = EXTERNAL_DIR / "PROVENANCE.json"
 
-OUT_SAMPLE_COUNT = 10
+# X2-breadth (PLAN_A_BREADTH.md A4): the loud-outcome record is as strong
+# as its sample - 50 of the 637 out-of-subset files (the in-subset side
+# needs no cap: EVERY cleanly-importing upstream file is committed).
+OUT_SAMPLE_COUNT = 50
 
 
 def _fetch_pinned() -> Path:
@@ -66,6 +70,8 @@ def main() -> int:
         scanned = 0
         in_subset: list[tuple[Path, Path]] = []
         out_of_subset: list[tuple[Path, int]] = []
+        zero_obligation: list[Path] = []
+        error_files: list[Path] = []
         for path in sorted(upstream.joinpath("Test").rglob("*.bpl")):
             rel = path.relative_to(upstream.joinpath("Test"))
             try:
@@ -76,11 +82,15 @@ def main() -> int:
             try:
                 result = import_module(source, path.name)
             except Exception:
-                result = None
-            if result is not None and result.ok and result.obligations:
-                in_subset.append((path, rel))
-            elif result is not None and result.diagnostics:
+                error_files.append(rel)
                 out_of_subset.append((path, rel))
+                continue
+            if result.ok and result.obligations:
+                in_subset.append((path, rel))
+            elif result.diagnostics:
+                out_of_subset.append((path, rel))
+            else:
+                zero_obligation.append(rel)
 
         UPSTREAM_DIR.mkdir(parents=True, exist_ok=True)
         OUT_SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
@@ -97,13 +107,15 @@ def main() -> int:
             "upstream_url": UPSTREAM_URL,
             "upstream_commit": UPSTREAM_COMMIT,
             "license": UPSTREAM_LICENSE,
-            "fetched_on": "2026-09-10",
+            "fetched_on": dt.datetime.now(dt.UTC).date().isoformat(),
             "scan": {
                 "root": "Test/**/*.bpl",
                 "files_scanned": scanned,
                 "in_subset_files": len(in_subset),
                 "in_subset_obligations": "recorded per file in expected.json",
                 "out_of_subset_files": len(out_of_subset),
+                "zero_obligation_files": len(zero_obligation),
+                "import_error_files": len(error_files),
                 "out_of_subset_sample": min(OUT_SAMPLE_COUNT, len(out_of_subset)),
                 "note": (
                     "the in-subset selection is the importer's honest outcome over "
@@ -120,11 +132,13 @@ def main() -> int:
         print(
             f"scanned {scanned} upstream files: {len(in_subset)} in-subset copied, "
             f"{len(out_of_subset)} out-of-subset (sampled "
-            f"{min(OUT_SAMPLE_COUNT, len(out_of_subset))})"
+            f"{min(OUT_SAMPLE_COUNT, len(out_of_subset))}), "
+            f"{len(zero_obligation)} zero-obligation"
         )
         return 0
     finally:
-        shutil.rmtree(upstream.parent, ignore_errors=True)
+        # Remove only the temporary clone directory, never its parent (%TEMP% / /tmp)
+        shutil.rmtree(upstream, ignore_errors=True)
 
 
 if __name__ == "__main__":

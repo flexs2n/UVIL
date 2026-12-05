@@ -1004,7 +1004,7 @@
             'args': list([
               dict({
                 'args': list([
-                  'y!0',
+                  'y!1',
                 ]),
                 'op': 'var',
               }),
@@ -1021,7 +1021,7 @@
             'args': list([
               dict({
                 'args': list([
-                  'y!0',
+                  'y!1',
                 ]),
                 'op': 'var',
               }),
@@ -1041,7 +1041,7 @@
               'args': list([
                 dict({
                   'args': list([
-                    'y!0',
+                    'y!1',
                   ]),
                   'op': 'var',
                 }),
@@ -1066,6 +1066,7 @@
         'var_sorts': dict({
           'x': 'Int',
           'y!0': 'Int',
+          'y!1': 'Int',
         }),
       }),
       'spec_ref': 'uvil:specification@1:c77d4796da588d1e6b390dd38b276a22fa82ada551e993df1459701875522105',
@@ -1273,7 +1274,7 @@
             'args': list([
               dict({
                 'args': list([
-                  'y!1',
+                  'y!2',
                 ]),
                 'op': 'var',
               }),
@@ -1292,7 +1293,7 @@
                 'args': list([
                   dict({
                     'args': list([
-                      'y!1',
+                      'y!2',
                     ]),
                     'op': 'var',
                   }),
@@ -1313,7 +1314,7 @@
           'args': list([
             dict({
               'args': list([
-                'y!1',
+                'y!2',
               ]),
               'op': 'var',
             }),
@@ -1329,7 +1330,7 @@
         'var_sorts': dict({
           'x': 'Int',
           'y!0': 'Int',
-          'y!1': 'Int',
+          'y!2': 'Int',
         }),
       }),
       'spec_ref': 'uvil:specification@1:c77d4796da588d1e6b390dd38b276a22fa82ada551e993df1459701875522105',

@@ -19,11 +19,13 @@ Semantics pinned there (and in ADR 0008):
   (asserts are guards in Boogie's semantics). `assert A by { B }` proves A
   under B's assumptions; B's nested asserts keep their own obligations.
 - `while G invariant I1..In` emits, in program order: one initiation
-  obligation (`path ⊢ I1 ∧ .. ∧ In`), body-internal assert obligations, and
-  one preservation obligation (`path, I@head, G ⊢ I@end`); the exit frame
-  renames the body-modified variables fresh and appends `I@exit` and `¬G` to
-  the path. A loop with no invariants emits no init/preservation obligations
-  and its exit frame assumes only `¬G`.
+  obligation (`path ⊢ I1 ∧ .. ∧ In`), body-internal assert obligations under
+  a freshly-havoc'd loop-head frame (`path, I@head, G@head`), and one
+  preservation obligation (`body_path ⊢ I@end`, where `body_path` extends
+  `path, I@head, G@head` with body assumptions/asserts); the exit frame
+  renames the body-modified variables fresh and appends `I@exit` and `¬G@exit`
+  to the path. A loop with no invariants emits no init/preservation
+  obligations and its exit frame assumes only `¬G@exit`.
 - `return;` marks the rest of the block unreachable: the path gets `false`,
   so downstream obligations are vacuous (honestly dischargeable).
 - `if` statements and procedure calls stay out-of-subset (parse-time errors,
@@ -194,30 +196,40 @@ class _Walker:
         vm: dict[str, Term],
         out: list[WPObligation],
     ) -> None:
-        guard_cur = self.resolve(substitute(guard, vm))
-        invs_cur = [self.resolve(substitute(i, vm)) for i in invariants]
-
-        if invs_cur:
+        invs_init = [self.resolve(substitute(i, vm)) for i in invariants]
+        if invs_init:
             # initiation: the pre-loop state establishes the invariant
-            out.append(WPObligation(context=list(path), goal=_and(invs_cur)))
+            out.append(WPObligation(context=list(path), goal=_and(invs_init)))
 
-        # body obligations run under the loop-head frame: I ∧ G assumed
-        body_path = [*path, *invs_cur, guard_cur]
-        body_vm = dict(vm)
+        # loop-head frame (inductive step): havoc every variable modified by
+        # the loop body BEFORE evaluating I@head and G@head so preservation
+        # and body-internal asserts hold for an arbitrary iteration state,
+        # never assuming pre-loop values (sound Boogie WP semantics).
+        modified = sorted(_modified_vars(body))
+        head_vm = dict(vm)
+        for name in modified:
+            self._rename(name, head_vm)
+        guard_head = self.resolve(substitute(guard, head_vm))
+        invs_head = [self.resolve(substitute(i, head_vm)) for i in invariants]
+
+        # body obligations run under the loop-head frame: I@head ∧ G@head assumed
+        body_path = [*path, *invs_head, guard_head]
+        body_vm = dict(head_vm)
         self.walk(body, body_path, body_vm, out)
 
-        if invs_cur:
-            # preservation: I ∧ G at the head, the body re-establishes I
+        if invariants:
+            # preservation: from body_path (path, I@head, G@head, and any body
+            # assumes/asserts), the post-body state re-establishes I
             invs_end = [self.resolve(substitute(i, body_vm)) for i in invariants]
             out.append(
                 WPObligation(
-                    context=[*path, *invs_cur, guard_cur],
+                    context=list(body_path),
                     goal=_and(invs_end),
                 )
             )
 
         # exit frame: modified variables take fresh arbitrary values
-        for name in sorted(_modified_vars(body)):
+        for name in modified:
             self._rename(name, vm)
         invs_exit = [self.resolve(substitute(i, vm)) for i in invariants]
         guard_exit = self.resolve(substitute(guard, vm))
