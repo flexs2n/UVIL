@@ -1,0 +1,28 @@
+{
+  "title": "UVIL: Universal Verification Interchange Layer",
+  "description": "A neutral, content-addressed artifact format, adapter architecture, and guarantee ledger for heterogeneous software verification tools.",
+  "upload_type": "software",
+  "license": "Apache-2.0",
+  "creators": [
+    {
+      "name": "Anandganesh, Balaji"
+    }
+  ],
+  "keywords": [
+    "formal-methods",
+    "software-verification",
+    "verification-interchange",
+    "smt",
+    "lean4",
+    "isabelle",
+    "esbmc",
+    "dafny"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/flexs2n/UVIL",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

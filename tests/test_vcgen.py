@@ -303,3 +303,68 @@ procedure s(x: int)
     )
     ids = {obligation_cache_identity(o) for o in result.obligations}
     assert len(ids) == 2
+
+
+def test_substitute_avoids_variable_capture_with_alpha_renaming() -> None:
+    """Capture-avoiding substitution regression: `x := y; assert (forall y :: x == y)`
+    must alpha-rename the bound `y` (e.g. `y_0`) rather than capturing free `y` into
+    `forall y :: y == y` and falsely discharging an unsatisfiable claim."""
+    from uvil.adapters.boogie.vcgen import substitute
+    from uvil.artifacts import Term
+
+    # Direct unit checks: forall, exists, and colliding bound name `y_0`.
+    forall_t = Term(
+        op="forall",
+        args=[
+            "y",
+            "Int",
+            Term(op="eq", args=[Term(op="var", args=["x"]), Term(op="var", args=["y"])]),
+        ],
+    )
+    res = substitute(forall_t, {"x": Term(op="var", args=["y"])})
+    assert res.op == "forall"
+    assert res.args[0] == "y_0"
+    assert to_smt(res) == "(forall ((y_0 Int)) (= y y_0))"
+
+    exists_t = Term(
+        op="exists",
+        args=[
+            "y",
+            "Int",
+            Term(
+                op="and",
+                args=[
+                    Term(op="eq", args=[Term(op="var", args=["x"]), Term(op="var", args=["y"])]),
+                    Term(op="gt", args=[Term(op="var", args=["y_0"]), Term(op="const", args=[0])]),
+                ],
+            ),
+        ],
+    )
+    res_ex = substitute(exists_t, {"x": Term(op="var", args=["y"])})
+    assert res_ex.args[0] == "y_1"
+    assert to_smt(res_ex) == "(exists ((y_1 Int)) (and (= y y_1) (> y_0 0)))"
+
+    # Shadowed / unused mappings preserve the exact quantifier binder & body.
+    assert to_smt(substitute(forall_t, {"y": Term(op="const", args=[9])})) == (
+        "(forall ((y Int)) (= x y))"
+    )
+    assert to_smt(substitute(forall_t, {"unused": Term(op="var", args=["y"])})) == (
+        "(forall ((y Int)) (= x y))"
+    )
+    # Normal non-capturing substitution inside quantifier updates body without renaming.
+    assert to_smt(substitute(forall_t, {"x": Term(op="var", args=["z"])})) == (
+        "(forall ((y Int)) (= z y))"
+    )
+
+    # End-to-end Boogie check: must refute, NEVER discharge.
+    imported = _import(
+        """
+procedure capture_bug(x: int, y: int)
+{
+  x := y;
+  assert (forall y: int :: x == y);
+}
+"""
+    )
+    (obl,) = imported.obligations
+    assert _status(obl) == "refuted"

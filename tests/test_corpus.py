@@ -12,7 +12,6 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from gen_corpus import CURATED, build_generated_programs, identities_for  # noqa: E402
-
 from tests.fixtures import make_obligation  # noqa: E402
 from uvil.adapters.boogie.lower import import_module  # noqa: E402
 from uvil.adapters.smt.backends import verdict_status  # noqa: E402

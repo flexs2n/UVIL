@@ -35,7 +35,6 @@ from gen_lean_slice import (  # noqa: E402
     _reverify_smt,
     collect_whitelisted,
 )
-
 from uvil.adapters.isabelle.backend import (  # noqa: E402
     ISABELLE_VERSION_ID,
     PINNED_ISABELLE,

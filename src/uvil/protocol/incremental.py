@@ -161,6 +161,7 @@ def check_incremental(
     )
     result = CheckResult(
         obligations=out_obligations,
+        source_obligations=list(obligations),
         counterexamples=fresh.counterexamples,
         diagnostics=fresh.diagnostics,
         translations=[*hit_translations, *fresh.translations],

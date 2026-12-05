@@ -167,3 +167,35 @@ def test_verdict_times_are_recorded() -> None:
     result = check([obl], backend="z3")
     assert result.run is not None
     assert result.run.verdicts[0].time_ms is not None
+
+
+def test_record_stores_as_imported_obligation_for_verdict_ref_f2(tmp_path) -> None:
+    """F2 regression: verdict/diagnostic/cex `obligation_ref` points to the
+    as-imported obligation (`status='open'`); `record()` and `check_incremental()`
+    must store it in the CAS so every `obligation_ref` resolves."""
+    from uvil.artifacts import artifact_id
+    from uvil.protocol import check_incremental
+
+    (obl,) = _obligations(PROVABLE_SRC)
+    open_ref = artifact_id(obl)
+    result = check([obl], backend="z3")
+    assert result.run is not None
+    assert result.run.verdicts[0].obligation_ref == open_ref
+
+    store = ContentStore(tmp_path / "store")
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    refs = record(result, store, ledger)
+    assert open_ref in refs
+    resolved = store.get_artifact(open_ref)
+    assert resolved == obl
+    discharged_ref = artifact_id(result.obligations[0])
+    assert discharged_ref != open_ref
+    assert store.get_artifact(discharged_ref).status == "discharged"
+
+    # Also verify incremental run stores the as-imported ref on fresh + cached runs.
+    inc_store = ContentStore(tmp_path / "inc_store")
+    inc_ledger = Ledger(tmp_path / "inc_ledger.jsonl")
+    check_incremental([obl], inc_store, inc_ledger, backend="z3")
+    assert inc_store.get_artifact(open_ref) == obl
+    check_incremental([obl], inc_store, inc_ledger, backend="z3")
+    assert inc_store.get_artifact(open_ref) == obl

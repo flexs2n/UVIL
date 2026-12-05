@@ -48,6 +48,7 @@ from ..artifacts.run import KernelAttestation, ToolDescriptor
 from ..artifacts.translation import Residuals
 from ..ledger import Attestation, Ledger
 from ..store import ContentStore
+from .core import store_obligations_in_cas
 
 CHECKER_ENTRY = "uvil-check isabelle"
 
@@ -55,6 +56,7 @@ CHECKER_ENTRY = "uvil-check isabelle"
 @dataclass
 class IsabelleCheckResult:
     obligations: list[Obligation] = field(default_factory=list)
+    source_obligations: list[Obligation] = field(default_factory=list)
     proofs: list[Proof] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     translations: list[Translation] = field(default_factory=list)
@@ -73,7 +75,7 @@ def check_isabelle(
         raise ValueError("check_isabelle() requires at least one obligation")
     backend = IsabelleBackend(check_timeout_s=check_timeout_s)
 
-    result = IsabelleCheckResult()
+    result = IsabelleCheckResult(source_obligations=list(obligations))
     verdicts: list[Verdict] = []
     theory_digests: list[str] = []
 
@@ -213,8 +215,7 @@ def record_isabelle(result: IsabelleCheckResult, store: ContentStore, ledger: Le
         raise ValueError("record_isabelle() requires an IsabelleCheckResult with a run")
     run_aid = store.put_artifact(result.run)
     refs = [run_aid]
-    for obl in result.obligations:
-        refs.append(store.put_artifact(obl))
+    store_obligations_in_cas(result.source_obligations, result.obligations, store, refs)
     for proof in result.proofs:
         refs.append(store.put_artifact(proof))
     for diag in result.diagnostics:

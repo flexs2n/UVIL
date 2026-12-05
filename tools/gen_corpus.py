@@ -74,7 +74,7 @@ def build_bounded_quant_programs(rng: random.Random) -> list[CorpusProgram]:
                     "p",
                     "x: int",
                     [f"x >= {n}"],
-                    f"forall i: int :: 0 <= i && i < 5 ==> x + i >= x",
+                    "forall i: int :: 0 <= i && i < 5 ==> x + i >= x",
                 ),
                 family="bounded-quant",
                 expected="discharged",
@@ -143,7 +143,7 @@ def build_generated_programs(scale: int = 1, fragment_ext: bool = False) -> list
         del k
 
     # 2. distributivity with a range anchor
-    for i, (a, b, c) in enumerate(triple(50, -100, 100)):
+    for i, (_a, _b, c) in enumerate(triple(50, -100, 100)):
         programs.append(
             CorpusProgram(
                 f"gen_distrib_{i:03d}",
@@ -206,7 +206,7 @@ def build_generated_programs(scale: int = 1, fragment_ext: bool = False) -> list
         )
 
     # 6. div/mod identity (Euclidean, positive divisor)
-    for i, (a, b, _) in enumerate(triple(40, 1, 200)):
+    for i, (_a, b, _) in enumerate(triple(40, 1, 200)):
         del _
         programs.append(
             CorpusProgram(
@@ -570,9 +570,7 @@ def main() -> int:
     payload = generate(target, scale=args.scale, fragment_ext=args.fragment_ext)
     n = len(payload["expected"])
     expected_path = target / "expected.json"
-    expected_path.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    expected_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     floor = TARGET_OBLIGATIONS * args.scale if not args.fragment_ext else 0
     print(f"wrote {expected_path} with {n} obligation identities (target >= {floor})")
     if n < floor:

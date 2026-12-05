@@ -68,21 +68,68 @@ def _harness(body: str) -> str:
 
 def _safe_entries() -> list[Entry]:
     programs = [
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 0 && x < 100) {\n    assert(x < 100);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 0) {\n    assert(x - x == 0);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 7) {\n    assert(x - 7 >= 0);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x <= 42) {\n    assert(x + 1 <= 43);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 0 && x % 2 == 0) {\n    assert((x / 2) * 2 == x);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 0 && x <= 1000) {\n    assert((x / 3) * 3 + x % 3 == x);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  int y = x + 1;\n  int z = y + 1;\n  if (x >= 0) {\n    assert(z == x + 2);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x > 0) {\n    assert(x != 0);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= -50 && x <= 50) {\n    assert(x <= 50);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x == 5) {\n    assert(x + 0 == 5);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x > 0) {\n    if (x < 10) {\n      assert(x < 20);\n    }\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 0) {\n    assert(x >= 0);\n  } else {\n    assert(x < 0);\n  }\n  return 0;\n",
-        "  int s = 0;\n  for (int i = 0; i < 5; i++) {\n    s = s + 1;\n  }\n  assert(s == 5);\n  return 0;\n",
-        "  int s = 0;\n  for (int i = 0; i < 4; i++) {\n    s = s + i;\n  }\n  assert(s == 6);\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x <= 2147483000) {\n    assert(x + 100 <= 2147483647);\n  }\n  return 0;\n",
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 0 && x < 100) {\n    assert(x < 100);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 0) {\n    assert(x - x == 0);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 7) {\n    assert(x - 7 >= 0);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x <= 42) {\n    assert(x + 1 <= 43);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 0 && x % 2 == 0) {\n    assert((x / 2) * 2 == x);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 0 && x <= 1000) {\n    assert((x / 3) * 3 + x % 3 == x);\n  }\n"
+            "  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n  int y = x + 1;\n  int z = y + 1;\n"
+            "  if (x >= 0) {\n    assert(z == x + 2);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x > 0) {\n    assert(x != 0);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= -50 && x <= 50) {\n    assert(x <= 50);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x == 5) {\n    assert(x + 0 == 5);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x > 0) {\n    if (x < 10) {\n      assert(x < 20);\n    }\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 0) {\n    assert(x >= 0);\n  } else {\n    assert(x < 0);\n  }\n"
+            "  return 0;\n"
+        ),
+        (
+            "  int s = 0;\n  for (int i = 0; i < 5; i++) {\n    s = s + 1;\n  }\n"
+            "  assert(s == 5);\n  return 0;\n"
+        ),
+        (
+            "  int s = 0;\n  for (int i = 0; i < 4; i++) {\n    s = s + i;\n  }\n"
+            "  assert(s == 6);\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x <= 2147483000) {\n    assert(x + 100 <= 2147483647);\n  }\n  return 0;\n"
+        ),
     ]
     return [
         Entry(f"safe_{i:03d}", "safe-assert", "verified", "obligations", _harness(p))
@@ -92,16 +139,46 @@ def _safe_entries() -> list[Entry]:
 
 def _overflow_entries() -> list[Entry]:
     programs = [
-        "  int x = __VERIFIER_nondet_int();\n  if (x > 2147483640) {\n    assert(x + 7 > x);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x < -2147483000) {\n    assert(x - 100 < x);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x > 46340) {\n    assert(x * x > 0);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x > 10) {\n    assert(x <= 10);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x != 7) {\n    assert(x == 7);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  int y = x + 1;\n  if (x == 2147483647) {\n    assert(y > x);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 1000) {\n    assert(x / 2 < 100);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x > 0 && x < 100) {\n    assert(x % 10 != 5);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x <= -2) {\n    assert(x + 1 >= 0);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  if (x >= 3 && x <= 6) {\n    assert(x * x != 25);\n  }\n  return 0;\n",
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x > 2147483640) {\n    assert(x + 7 > x);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x < -2147483000) {\n    assert(x - 100 < x);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x > 46340) {\n    assert(x * x > 0);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x > 10) {\n    assert(x <= 10);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x != 7) {\n    assert(x == 7);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n  int y = x + 1;\n"
+            "  if (x == 2147483647) {\n    assert(y > x);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 1000) {\n    assert(x / 2 < 100);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x > 0 && x < 100) {\n    assert(x % 10 != 5);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x <= -2) {\n    assert(x + 1 >= 0);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n"
+            "  if (x >= 3 && x <= 6) {\n    assert(x * x != 25);\n  }\n  return 0;\n"
+        ),
     ]
     return [
         Entry(f"overflow_{i:03d}", "overflow", "violated", "obligations", _harness(p))
@@ -111,11 +188,26 @@ def _overflow_entries() -> list[Entry]:
 
 def _divzero_entries() -> list[Entry]:
     bodies = [
-        "  int d = __VERIFIER_nondet_int();\n  int z = 42 / d;\n  if (d != 0) {\n    assert(z == 42 / d);\n  }\n  return 0;\n",
-        "  int d = __VERIFIER_nondet_int();\n  int z = 100 / d;\n  if (d != 0) {\n    assert(z <= 100);\n  }\n  return 0;\n",
-        "  int d = __VERIFIER_nondet_int();\n  int z = d / d;\n  if (d != 0) {\n    assert(z == 1);\n  }\n  return 0;\n",
-        "  int d = __VERIFIER_nondet_int();\n  int z = 42 % d;\n  if (d != 0) {\n    assert(z < 42);\n  }\n  return 0;\n",
-        "  int x = __VERIFIER_nondet_int();\n  int d = __VERIFIER_nondet_int();\n  int z = x / d;\n  if (d != 0) {\n    assert(z == x / d);\n  }\n  return 0;\n",
+        (
+            "  int d = __VERIFIER_nondet_int();\n  int z = 42 / d;\n"
+            "  if (d != 0) {\n    assert(z == 42 / d);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int d = __VERIFIER_nondet_int();\n  int z = 100 / d;\n"
+            "  if (d != 0) {\n    assert(z <= 100);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int d = __VERIFIER_nondet_int();\n  int z = d / d;\n"
+            "  if (d != 0) {\n    assert(z == 1);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int d = __VERIFIER_nondet_int();\n  int z = 42 % d;\n"
+            "  if (d != 0) {\n    assert(z < 42);\n  }\n  return 0;\n"
+        ),
+        (
+            "  int x = __VERIFIER_nondet_int();\n  int d = __VERIFIER_nondet_int();\n"
+            "  int z = x / d;\n  if (d != 0) {\n    assert(z == x / d);\n  }\n  return 0;\n"
+        ),
     ]
     return [
         Entry(f"divzero_{i:03d}", "div-zero", "violated", "obligations", _harness(p))
@@ -131,9 +223,15 @@ def _bounds_entries() -> list[Entry]:
         "  int a[10];\n  a[10] = 1;\n  return 0;\n",
         "  int a[10];\n  for (int i = 0; i < 20; i++) {\n    a[i] = i;\n  }\n  return 0;\n",
         "  int a[10];\n  int i = __VERIFIER_nondet_int();\n  a[i + 3] = 1;\n  return 0;\n",
-        "  int a[4];\n  int x = __VERIFIER_nondet_int();\n  int y = __VERIFIER_nondet_int();\n  a[x * y] = 1;\n  return 0;\n",
+        (
+            "  int a[4];\n  int x = __VERIFIER_nondet_int();\n"
+            "  int y = __VERIFIER_nondet_int();\n  a[x * y] = 1;\n  return 0;\n"
+        ),
         "  char buf[4];\n  int i = __VERIFIER_nondet_int();\n  buf[i] = 'x';\n  return 0;\n",
-        "  int a[8];\n  int b[8];\n  int i = __VERIFIER_nondet_int();\n  a[i] = 1;\n  b[i] = 2;\n  return a[i] + b[i];\n",
+        (
+            "  int a[8];\n  int b[8];\n  int i = __VERIFIER_nondet_int();\n"
+            "  a[i] = 1;\n  b[i] = 2;\n  return a[i] + b[i];\n"
+        ),
         "  int a[10];\n  int i = __VERIFIER_nondet_int();\n  a[2 * i] = 1;\n  return 0;\n",
     ]
     return [
@@ -145,15 +243,33 @@ def _bounds_entries() -> list[Entry]:
 def _pointer_entries() -> list[Entry]:
     bodies = [
         # null-checked store/load through a pointer: ESBMC's pointer checks pass
-        "  int *p = (int *)malloc(sizeof(int));\n  if (p != 0) {\n    *p = 5;\n    int z = *p;\n    assert(z == 5);\n  }\n  free(p);\n  return 0;\n",
+        (
+            "  int *p = (int *)malloc(sizeof(int));\n"
+            "  if (p != 0) {\n    *p = 5;\n    int z = *p;\n    assert(z == 5);\n  }\n"
+            "  free(p);\n  return 0;\n"
+        ),
         # two-node linked list
-        "  struct node { int v; struct node *next; };\n  struct node *b = (struct node *)malloc(sizeof(struct node));\n  struct node *a = (struct node *)malloc(sizeof(struct node));\n  if (a != 0 && b != 0) {\n    a->v = 1;\n    b->v = 2;\n    a->next = b;\n    b->next = 0;\n    assert(a->next->v == 2);\n  }\n  free(a);\n  free(b);\n  return 0;\n",
+        (
+            "  struct node { int v; struct node *next; };\n"
+            "  struct node *b = (struct node *)malloc(sizeof(struct node));\n"
+            "  struct node *a = (struct node *)malloc(sizeof(struct node));\n"
+            "  if (a != 0 && b != 0) {\n    a->v = 1;\n    b->v = 2;\n"
+            "    a->next = b;\n    b->next = 0;\n    assert(a->next->v == 2);\n  }\n"
+            "  free(a);\n  free(b);\n  return 0;\n"
+        ),
         # heap array with a guarded index
-        "  int *p = (int *)malloc(10 * sizeof(int));\n  if (p != 0) {\n    for (int i = 0; i < 10; i++) {\n      p[i] = i;\n    }\n    assert(p[9] == 9);\n  }\n  free(p);\n  return 0;\n",
+        (
+            "  int *p = (int *)malloc(10 * sizeof(int));\n"
+            "  if (p != 0) {\n    for (int i = 0; i < 10; i++) {\n      p[i] = i;\n    }\n"
+            "    assert(p[9] == 9);\n  }\n  free(p);\n  return 0;\n"
+        ),
         # use after free: ESBMC's invalidated-dynamic-object check fires
         "  int *p = (int *)malloc(sizeof(int));\n  free(p);\n  int z = *p;\n  return z;\n",
         # unchecked malloc: the null-dereference check fires
-        "  int *p = (int *)malloc(sizeof(int));\n  *p = 5;\n  int z = *p;\n  free(p);\n  return z;\n",
+        (
+            "  int *p = (int *)malloc(sizeof(int));\n"
+            "  *p = 5;\n  int z = *p;\n  free(p);\n  return z;\n"
+        ),
     ]
     expected = ["verified", "verified", "verified", "violated", "violated"]
     return [
@@ -170,19 +286,29 @@ def _deep_entries() -> list[Entry]:
     # import is out-of-subset
     bodies = [
         (
-            "  int a = __VERIFIER_nondet_int();\n  int s = 7;\n  for (int i = 0; i < 30; i++) {\n    s = (s * 31 + a) % 1000003;\n  }\n  assert(s != 42);\n  return 0;\n"
+            "  int a = __VERIFIER_nondet_int();\n  int s = 7;\n"
+            "  for (int i = 0; i < 30; i++) {\n    s = (s * 31 + a) % 1000003;\n  }\n"
+            "  assert(s != 42);\n  return 0;\n"
         ),
         (
-            "  int a = __VERIFIER_nondet_int();\n  int s = 3;\n  for (int i = 0; i < 28; i++) {\n    s = (s * 37 + a) % 999983;\n  }\n  assert(s != 7);\n  return 0;\n"
+            "  int a = __VERIFIER_nondet_int();\n  int s = 3;\n"
+            "  for (int i = 0; i < 28; i++) {\n    s = (s * 37 + a) % 999983;\n  }\n"
+            "  assert(s != 7);\n  return 0;\n"
         ),
         (
-            "  int a = __VERIFIER_nondet_int();\n  int s = 13;\n  for (int i = 0; i < 32; i++) {\n    s = (s * 29 + a) % 7919;\n  }\n  assert(s != 5);\n  return 0;\n"
+            "  int a = __VERIFIER_nondet_int();\n  int s = 13;\n"
+            "  for (int i = 0; i < 32; i++) {\n    s = (s * 29 + a) % 7919;\n  }\n"
+            "  assert(s != 5);\n  return 0;\n"
         ),
         (
-            "  int a = __VERIFIER_nondet_int();\n  int s = 1;\n  for (int i = 0; i < 26; i++) {\n    s = (s * 41 + a * a) % 1000003;\n  }\n  assert(s != 11);\n  return 0;\n"
+            "  int a = __VERIFIER_nondet_int();\n  int s = 1;\n"
+            "  for (int i = 0; i < 26; i++) {\n    s = (s * 41 + a * a) % 1000003;\n  }\n"
+            "  assert(s != 11);\n  return 0;\n"
         ),
         (
-            "  int a = __VERIFIER_nondet_int();\n  int s = 9;\n  for (int i = 0; i < 24; i++) {\n    s = (s * 53 + a) % 2147483647;\n  }\n  assert(s != 100);\n  return 0;\n"
+            "  int a = __VERIFIER_nondet_int();\n  int s = 9;\n"
+            "  for (int i = 0; i < 24; i++) {\n    s = (s * 53 + a) % 2147483647;\n  }\n"
+            "  assert(s != 100);\n  return 0;\n"
         ),
     ]
     return [

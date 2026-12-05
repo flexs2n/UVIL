@@ -545,3 +545,38 @@ def test_find_esbmc_env_override_missing_binary_is_skip_not_crash(tmp_path, monk
     monkeypatch.setenv("UVIL_ESBMC", str(tmp_path / "missing" / "esbmc.exe"))
     with pytest.raises(EsbmcNotInstalled, match="UVIL_ESBMC"):
         EsbmcBackend()
+
+
+def test_import_for_loop_variable_clobber_emits_parse_diagnostic() -> None:
+    src = """
+int main(void) {
+  for (int i = 0; i < 3; i++) {
+    i = 10;
+    assert(i >= 0);
+  }
+  return 0;
+}
+"""
+    res = import_c(src, "loop_clobber.c")
+    assert not res.ok
+    assert res.diagnostics[0].kind == "parse"
+    assert "loop variable 'i' modified inside loop body" in res.diagnostics[0].native_message
+
+
+def test_import_nondet_collision_avoids_declared_variable() -> None:
+    from uvil.artifacts import to_smt
+
+    src = """
+int main(void) {
+  int x = __VERIFIER_nondet_int();
+  int x_2 = 10;
+  x = __VERIFIER_nondet_int();
+  assert(x != x_2);
+  return 0;
+}
+"""
+    res = import_c(src, "nondet_collision.c")
+    assert res.ok
+    (obl,) = res.obligations
+    assert sorted(obl.sequent.var_sorts) == ["x_3"]
+    assert to_smt(obl.sequent.goal) == "(distinct x_3 10)"

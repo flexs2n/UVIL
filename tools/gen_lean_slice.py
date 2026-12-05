@@ -41,7 +41,7 @@ from uvil.adapters.lean.backend import (  # noqa: E402
     LeanBackend,
     LeanNotInstalled,
 )
-from uvil.adapters.lean.encode import (
+from uvil.adapters.lean.encode import (  # noqa: E402
     UnsupportedTermError,
     theorem_name,
     to_lean_theorem,

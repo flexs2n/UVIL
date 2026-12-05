@@ -376,9 +376,7 @@ def main() -> int:
             isa_res = check_isabelle(all_in_subset_obls)
             record_isabelle(isa_res, store, ledger)
             isa_attested = len(isa_res.proofs)
-            isa_mismatch = sum(
-                1 for d in isa_res.diagnostics if d.kind == "semantic-mismatch"
-            )
+            isa_mismatch = sum(1 for d in isa_res.diagnostics if d.kind == "semantic-mismatch")
             isa_unproved = sum(1 for d in isa_res.diagnostics if d.kind == "unproved")
         except IsabelleNotInstalled:
             isa_attested = 0
@@ -470,7 +468,8 @@ def main() -> int:
         f"`Certificates.lean` kernel-checked ({len(cert.obligations)} obligations, "
         f"digest `{digest[:16]}...`)",
         "",
-        "| file | expected subset | native Dafny | dropped lines | UVIL outcome | obligations | Z3 / diagnostic |",
+        "| file | expected subset | native Dafny | dropped lines "
+        "| UVIL outcome | obligations | Z3 / diagnostic |",
         "|---|---|---|---|---|---|---|",
     ]
     for fname, e in sorted(entries.items()):

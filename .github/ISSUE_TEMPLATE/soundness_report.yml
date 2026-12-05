@@ -1,0 +1,43 @@
+name: Soundness Report (Non-Embargoed / Already Fixed)
+description: Report a soundness issue (false discharged, silent spec drop, verdict-mapping flaw). For sensitive/unpatched exploits, use Private Security Advisories first.
+title: "[Soundness]: "
+labels: ["soundness", "priority:critical"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Read first:** If this is an unpatched exploit causing a false `discharged` or attestation bypass, please report it privately via **GitHub Security Advisories** (`SECURITY.md`) instead of a public issue.
+  - type: dropdown
+    id: class
+    attributes:
+      label: Soundness Class
+      options:
+        - False discharged / refuted verdict
+        - Spec weakening / silently dropped assumption
+        - Guarantee class (G0-G4) over-claim
+        - Kernel attestation / ledger integrity issue
+        - Verdict mapping upgrade (unknown/timeout/model-checking)
+    validations:
+      required: true
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Minimal Reproducer
+      description: Paste the minimal `.bpl`, `.c`, `.dfy`, `.st`, `.rs`, or Python snippet and UVIL command.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed vs. Expected Verdict
+      description: What did UVIL output, and what is the mathematically sound result?
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: UVIL & Backend Versions
+      placeholder: "uvil 0.2.0, z3 5.1.0, lean 4.33.1, OS"
+    validations:
+      required: true

@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a new adapter, schema extension, or verification workflow capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem & Motivation
+      description: What verification artifact or backend workflow is blocked today?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed Design & Soundness Impact
+      description: How does this interact with I1-I9 schemas, R1-R4 soundness rules, and tool pinning?
+    validations:
+      required: true

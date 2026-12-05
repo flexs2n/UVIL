@@ -38,10 +38,30 @@ Discipline = str  # "none" | "roundtrip" (validated at runtime, fail-loud)
 @dataclass
 class CheckResult:
     obligations: list[Obligation] = field(default_factory=list)
+    source_obligations: list[Obligation] = field(default_factory=list)
     counterexamples: list[Counterexample] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     translations: list[Translation] = field(default_factory=list)
     run: Run | None = None
+
+
+def store_obligations_in_cas(
+    source_obligations: list[Obligation],
+    obligations: list[Obligation],
+    store: ContentStore,
+    refs: list[str],
+) -> None:
+    """Store both as-imported and post-check obligations in CAS without duplicates.
+
+    Ensures verdict/proof/counterexample/diagnostic `obligation_ref` hashes
+    (which point to the as-imported obligation) always resolve in the CAS.
+    """
+    seen = set(refs)
+    for obl in (*source_obligations, *obligations):
+        aid = store.put_artifact(obl)
+        if aid not in seen:
+            seen.add(aid)
+            refs.append(aid)
 
 
 class SmtBackend:
@@ -83,7 +103,7 @@ def check(
     if not obligations:
         raise ValueError("check() requires at least one obligation")
     engine = SmtBackend(backend)
-    result = CheckResult()
+    result = CheckResult(source_obligations=list(obligations))
     verdicts: list[Verdict] = []
 
     for obl in obligations:
@@ -170,8 +190,7 @@ def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str
         raise ValueError("record() requires a CheckResult with a run")
     run_aid = store.put_artifact(result.run)
     refs = [run_aid]
-    for obl in result.obligations:
-        refs.append(store.put_artifact(obl))
+    store_obligations_in_cas(result.source_obligations, result.obligations, store, refs)
     for cex in result.counterexamples:
         refs.append(store.put_artifact(cex))
     for diag in result.diagnostics:

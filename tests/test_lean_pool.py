@@ -253,6 +253,50 @@ def test_pool_session_reuse_isolation(stub_repl: Path, monkeypatch: pytest.Monke
     assert first.status == "attested" and second.status == "attested"
 
 
+def test_pool_submit_timeout_kills_wedged_repl_and_returns_timeout(
+    tmp_path: Path, stub_repl: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Warm-pool timeout regression: a wedged REPL must return `timeout` (never
+    hang or attest) and must be evicted from the pool rather than reused."""
+    hanging_repl = tmp_path / "hanging_repl.py"
+    hanging_repl.write_text(
+        """
+import json, sys, time
+print("ready.", flush=True)
+for line in sys.stdin:
+    req = json.loads(line)
+    cmd = req.get("cmd")
+    if cmd == "stat":
+        print(json.dumps({"nGoals": 0}), flush=True)
+    elif cmd == "goal.start":
+        print(json.dumps({"stateId": 1}), flush=True)
+    elif cmd == "goal.tactic":
+        time.sleep(5.0)
+        print(json.dumps({"nextStateId": 2, "goals": []}), flush=True)
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(PANTOGRAPH_ENV_VAR, str(hanging_repl))
+    pool = LeanSessionPool(size=1)
+    try:
+        verdict = pool.submit("theorem hang : (1 : Int) = 1 := by omega", timeout_s=0.15)
+        assert verdict.status == "timeout"
+        assert "timed out" in (verdict.native_output or "")
+        # Wedged session must have been closed and evicted from the pool.
+        assert pool._sessions == []
+    finally:
+        pool.close()
+
+    # After switching to a healthy REPL, fresh pool submits succeed.
+    monkeypatch.setenv(PANTOGRAPH_ENV_VAR, str(stub_repl))
+    healthy = LeanSessionPool(size=1)
+    try:
+        ok = healthy.submit("theorem ok : ∀ (x : Int), x + 0 = x := by omega", timeout_s=5.0)
+        assert ok.status == "attested"
+    finally:
+        healthy.close()
+
+
 # --- live Pantograph (env-gated only) -----------------------------------------------
 
 LIVE = os.environ.get(PANTOGRAPH_ENV_VAR)

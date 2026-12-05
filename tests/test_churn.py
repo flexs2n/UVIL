@@ -18,7 +18,6 @@ REPO_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from gen_churn import CYCLE, PROCS_PER_SCENARIO, build_churn_scenarios  # noqa: E402
-
 from uvil.adapters.boogie.lower import import_module  # noqa: E402
 from uvil.protocol.bench import (  # noqa: E402
     CONTROL_FAMILY,

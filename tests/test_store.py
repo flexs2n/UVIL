@@ -100,7 +100,23 @@ def test_obligation_identity_stability() -> None:
         profile_version="2",
         sequent=sequent,
     )
-    assert a == b and a != c and a.startswith("oblid:")
+    assert a == b
+    from uvil.store import obligation_identity_for
+
+    obl = make_obligation().model_copy(update={"target_profile": "uvil.boogie@1"})
+    assert obligation_identity_for(obl) == obligation_identity(
+        spec=obl.spec_ref,
+        semantics_model=obl.semantics_model,
+        program_fragment=obl.program_ref,
+        profile_version="1",
+        sequent=obl.sequent,
+    )
+    obl2 = obl.model_copy(update={"target_profile": "uvil.boogie@2"})
+    assert (
+        obligation_identity_for(obl2) != obligation_identity_for(obl)
+        and a != c
+        and a.startswith("oblid:")
+    )
 
 
 def test_obligation_identity_sequent_component() -> None:

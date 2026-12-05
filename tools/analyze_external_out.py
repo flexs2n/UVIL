@@ -48,7 +48,9 @@ def _classify_diag(msg: str) -> str:
     if "unexpected character" in low or "unexpected token" in low:
         return "unsupported lexical token / syntax"
     if "expected" in low:
-        return "unsupported Boogie declaration/statement grammar (var/type/const/axiom/call/goto/if)"
+        return (
+            "unsupported Boogie declaration/statement grammar (var/type/const/axiom/call/goto/if)"
+        )
     return "other parse/import diagnostic"
 
 
@@ -73,8 +75,12 @@ def main() -> int:
         for d in res.diagnostics:
             diag_kinds[d.kind] += 1
             diag_buckets[_classify_diag(d.native_message)] += 1
-        first_msg = res.diagnostics[0].native_message.splitlines()[0][:90] if res.diagnostics else ""
-        per_file_sample.append((path.name, res.diagnostics[0].kind if res.diagnostics else "-", first_msg))
+        first_msg = (
+            res.diagnostics[0].native_message.splitlines()[0][:90] if res.diagnostics else ""
+        )
+        per_file_sample.append(
+            (path.name, res.diagnostics[0].kind if res.diagnostics else "-", first_msg)
+        )
 
     lines = [
         "# Upstream Boogie Out-of-Subset Diagnostic Breakdown",
@@ -83,7 +89,8 @@ def main() -> int:
         f"**{prov['scan']['files_scanned']}** scanned (`Test/**/*.bpl`) → "
         f"**{prov['scan']['in_subset_files']}** in-subset (all committed) / "
         f"**{prov['scan']['out_of_subset_files']}** out-of-subset.",
-        f"- Analyzed sample on disk: **{len(files)}** deterministic sorted files in `upstream_out/`.",
+        f"- Analyzed sample on disk: **{len(files)}** deterministic sorted files in "
+        "`upstream_out/`.",
         "",
         "## Source constructs present in the 50 committed out-of-subset files",
         "",

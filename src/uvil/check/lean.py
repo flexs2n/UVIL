@@ -50,6 +50,7 @@ from ..artifacts.run import KernelAttestation, ToolDescriptor
 from ..artifacts.translation import Translation
 from ..ledger import Attestation, Ledger
 from ..store import ContentStore
+from .core import store_obligations_in_cas
 
 CHECKER_ENTRY = "uvil-check lean4"
 
@@ -57,6 +58,7 @@ CHECKER_ENTRY = "uvil-check lean4"
 @dataclass
 class LeanCheckResult:
     obligations: list[Obligation] = field(default_factory=list)
+    source_obligations: list[Obligation] = field(default_factory=list)
     proofs: list[Proof] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     evidence: list[Translation] = field(default_factory=list)
@@ -85,7 +87,7 @@ def check_lean(
         raise ValueError("check_lean() requires at least one obligation")
     backend = LeanBackend(check_timeout_s=check_timeout_s)
 
-    result = LeanCheckResult()
+    result = LeanCheckResult(source_obligations=list(obligations))
     verdicts: list[Verdict] = []
     kernel_hashes: list[str] = []
 
@@ -110,7 +112,7 @@ def check_lean(
         if warm:
             pool = LeanSessionPool()
             try:
-                raw = [pool.submit(theorem) for theorem in to_check]
+                raw = [pool.submit(theorem, timeout_s=check_timeout_s) for theorem in to_check]
             finally:
                 pool.close()
         else:
@@ -259,8 +261,7 @@ def record_lean(result: LeanCheckResult, store: ContentStore, ledger: Ledger) ->
         raise ValueError("record_lean() requires a LeanCheckResult with a run")
     run_aid = store.put_artifact(result.run)
     refs = [run_aid]
-    for obl in result.obligations:
-        refs.append(store.put_artifact(obl))
+    store_obligations_in_cas(result.source_obligations, result.obligations, store, refs)
     for proof in result.proofs:
         refs.append(store.put_artifact(proof))
     for diag in result.diagnostics:

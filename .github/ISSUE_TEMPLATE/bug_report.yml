@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a crash, CLI error, adapter bug, or documentation mismatch.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and unexpected output.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, uvil version, optional backend versions"
+    validations:
+      required: true

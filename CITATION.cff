@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "UVIL: Universal Verification Interchange Layer"
+message: "If you use UVIL in your research or engineering, please cite this software."
+type: software
+authors:
+  - family-names: Anandganesh
+    given-names: Balaji
+    alias: flexs2n
+repository-code: "https://github.com/flexs2n/UVIL"
+url: "https://flexs2n.github.io/UVIL/"
+license: Apache-2.0
+version: "0.2.0"
+date-released: "2026-12-05"
+abstract: >-
+  UVIL is a neutral, content-addressed artifact interchange format,
+  adapter architecture, and guarantee ledger for heterogeneous software
+  verification tools (SMT solvers, Lean 4, Isabelle/HOL, Dafny, ESBMC,
+  Strata, and Verus).
+keywords:
+  - formal-methods
+  - software-verification
+  - verification-interchange
+  - smt
+  - lean4
+  - isabelle
+  - esbmc
+  - dafny

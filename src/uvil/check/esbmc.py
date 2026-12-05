@@ -45,6 +45,7 @@ from ..artifacts import (
 from ..artifacts.run import ToolDescriptor
 from ..ledger import Attestation, Ledger
 from ..store import ContentStore
+from .core import store_obligations_in_cas
 
 
 @dataclass
@@ -59,6 +60,7 @@ class CHarness:
 @dataclass
 class EsbmcCheckResult:
     obligations: list[Obligation] = field(default_factory=list)
+    source_obligations: list[Obligation] = field(default_factory=list)
     counterexamples: list[Counterexample] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     run: Run | None = None
@@ -77,7 +79,9 @@ def check_esbmc(
         raise ValueError("check_esbmc() requires at least one harness")
     backend = EsbmcBackend()
 
-    result = EsbmcCheckResult()
+    result = EsbmcCheckResult(
+        source_obligations=[obl for harness in harnesses for obl in harness.obligations]
+    )
     verdicts: list[Verdict] = []
     flags = ["--generate-json-report", *(["--multi-property"] if multi_property else [])]
 
@@ -205,8 +209,7 @@ def record_esbmc(result: EsbmcCheckResult, store: ContentStore, ledger: Ledger) 
         raise ValueError("record_esbmc() requires an EsbmcCheckResult with a run")
     run_aid = store.put_artifact(result.run)
     refs = [run_aid]
-    for obl in result.obligations:
-        refs.append(store.put_artifact(obl))
+    store_obligations_in_cas(result.source_obligations, result.obligations, store, refs)
     for cex in result.counterexamples:
         refs.append(store.put_artifact(cex))
     for diag in result.diagnostics:

@@ -1,0 +1,77 @@
+site_name: UVIL
+site_description: Universal Verification Interchange Layer - neutral artifact format, adapters, and guarantee ledger
+site_url: https://flexs2n.github.io/UVIL/
+repo_url: https://github.com/flexs2n/UVIL
+repo_name: flexs2n/UVIL
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - tables
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Architecture: architecture.md
+  - Examples: examples.md
+  - Design Spec: draft.md
+  - Schemas: schemas.md
+  - Evidence:
+      - Adapter Metrics & External Eval: adapter-metrics.md
+      - Mutation Report: mutation-report.md
+      - Experiment Record: EXPERIMENTS.md
+  - ADRs:
+      - 0001 Versioning Policy: decisions/0001-versioning-policy.md
+      - 0002 Tool Pinning: decisions/0002-tool-pinning.md
+      - 0003 Lean Pinning: decisions/0003-lean-pinning.md
+      - 0004 ESBMC Pinning: decisions/0004-esbmc-pinning.md
+      - 0005 Isabelle HOL Boundary: decisions/0005-isabelle-hol-boundary.md
+      - 0006 Guarantee Class Semantics: decisions/0006-guarantee-class-semantics.md
+      - 0007 M5 Descope Record: decisions/0007-m5-descope-record.md
+      - 0008 WP VCG Boogie Subset: decisions/0008-wp-vcg-boogie-subset.md
+      - 0009 VeriContest Harvest: decisions/0009-vericontest-harvest.md
+      - 0010 Evidence vs Guarantee Semantics: decisions/0010-evidence-vs-guarantee-semantics.md
+      - 0011 G3-G4 Emission Semantics: decisions/0011-g3-g4-emission-semantics.md
+      - 0012 Kernel-Checked Certificates: decisions/0012-kernel-checked-certificates.md
+  - API Reference: api.md

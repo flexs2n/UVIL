@@ -59,3 +59,18 @@ cross-fed inputs. The UVIL path's 5311 LoC (boogie+esbmc+lean+smt adapters;
 7568 total across all 7 adapters) buys every pipeline's reuse of all seven
 backends, with the failure modes classified (I7/mismatch) instead of bare crashes.
 Detail: X16 record, EXPERIMENTS.md §21.
+
+<!-- EXTERNAL_EVAL_START -->
+## Third-party external evaluation
+
+Measured offline against the pinned, verbatim external slices committed under `corpora/` (reproducible via `python tools/eval_external.py --update-docs`). Every out-of-subset item fails loud as an `I7` diagnostic (`parse` or `semantic-mismatch`); downgrade rates are measured and reported directly.
+
+| Benchmark / Source | Pin | Adapter(s) | Scanned | In-Subset | Measured Downgrade | Observed Outcome |
+|---|---|---|---|---|---|---|
+| boogie-org/boogie (`Test/**/*.bpl`) | `bb44ad35` | `boogie/` + `smt/` + `lean/` | 765 files | 50 files / 123 obligations | 637/765 out-of-subset (I7 `parse`); Lean twins: 28/123 (`22.8%`) | Z3: 70 discharged, 45 refuted, 8 open; Lean: 33 attested |
+| HIPREL-Group/VeriContest (`benchmark/leetcode`) | `b9657edf` | `verus/` | 1007 total / 100 sampled `.rs` | 0/100 upstream; 6 generated | 100/100 (`100.0%` I7 `parse`) | 6/6 agreement vs. native Verus on scalar harnesses; 0 disagreements |
+| strata-org/Strata (`.st` dialect) | `90f211c4` | `strata/` | 6 upstream + 6 generated | 0/6 upstream + 6 generated | 6/6 upstream (`parse`/vendor-TCB) | 100% obligations checked independently by Z3 (`independent=False` vendor payloads) |
+| Dafny 4.9.0 suite (`corpora/dafny/`) | `dafny 4.9.0` | `boogie/` (`dafny.py`) | 18 `.dfy` programs | 8/18 imported (8 obligations) | 10/18 (`55.6%` I7 `parse`) | Lean BEq: 6/6 attested; Isabelle: 6 attested; 0 Z3 disagreements |
+| Cross-ITP Boogie/SMT slice (`corpora/lean` + `corpora/isabelle`) | `pinned LIA whitelist` | `lean/` + `isabelle/` | 540 SMT-discharged obligations | 194 in-whitelist | 346/540 (`64.1%` `semantic-mismatch`) | Lean 4.33.1: 189/194 attested; Isabelle2025: 189/194 attested |
+
+<!-- EXTERNAL_EVAL_END -->

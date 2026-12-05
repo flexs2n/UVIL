@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="838" viewBox="0 0 860 838" role="img" aria-label="UVIL CLI walkthrough">
+  <rect width="860" height="838" rx="10" fill="#0f172a"/>
+  <circle cx="20" cy="18" r="5.5" fill="#ef4444"/>
+  <circle cx="38" cy="18" r="5.5" fill="#f59e0b"/>
+  <circle cx="56" cy="18" r="5.5" fill="#22c55e"/>
+  <text x="80" y="22" fill="#94a3b8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12">uvil walkthrough (init -&gt; check -&gt; refuted+cex -&gt; check-lean -&gt; attest)</text>
+  <text x="18" y="44" fill="#7dd3fc" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">$ uvil init</text>
+  <text x="18" y="62" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">initialized UVIL workspace at .uvil</text>
+  <text x="18" y="80" fill="#7dd3fc" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">$ uvil check corpora/boogie/mod_reasoning.bpl</text>
+  <text x="18" y="98" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">            verdicts (z3)             </text>
+  <text x="18" y="116" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">┌──────────────────┬────────────┬────┐</text>
+  <text x="18" y="134" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ obligation       │ status     │ ms │</text>
+  <text x="18" y="152" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">├──────────────────┼────────────┼────┤</text>
+  <text x="18" y="170" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ 5efc7895755ebcd9 │ discharged │ 5  │</text>
+  <text x="18" y="188" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ e3eb36c25d03bea1 │ discharged │ 0  │</text>
+  <text x="18" y="206" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">└──────────────────┴────────────┴────┘</text>
+  <text x="18" y="224" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">run stored; ledger G1 appended (discharged=2)</text>
+  <text x="18" y="242" fill="#7dd3fc" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">$ uvil check corpora/boogie/refutable_bounds.bpl</text>
+  <text x="18" y="260" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">           verdicts (z3)           </text>
+  <text x="18" y="278" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">┌──────────────────┬─────────┬────┐</text>
+  <text x="18" y="296" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ obligation       │ status  │ ms │</text>
+  <text x="18" y="314" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">├──────────────────┼─────────┼────┤</text>
+  <text x="18" y="332" fill="#fca5a5" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ 2d4bd464b4266e4d │ refuted │ 8  │</text>
+  <text x="18" y="350" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">└──────────────────┴─────────┴────┘</text>
+  <text x="18" y="368" fill="#fca5a5" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">run stored; ledger G1 appended (refuted=1)</text>
+  <text x="18" y="386" fill="#7dd3fc" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">$ uvil render uvil:counterexample@1:0472866f4607... --form human</text>
+  <text x="18" y="404" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">[unverified human rendering]</text>
+  <text x="18" y="422" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">valuation:</text>
+  <text x="18" y="440" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">  x = 0</text>
+  <text x="18" y="458" fill="#7dd3fc" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">$ uvil check-lean corpora/boogie/mod_reasoning.bpl --timeout-s 60</text>
+  <text x="18" y="476" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">                  verdicts (lean4 4.33.1)                  </text>
+  <text x="18" y="494" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">┌──────────────────┬────────────┬──────┬──────────────────┐</text>
+  <text x="18" y="512" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ obligation       │ status     │ ms   │ kernel           │</text>
+  <text x="18" y="530" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">├──────────────────┼────────────┼──────┼──────────────────┤</text>
+  <text x="18" y="548" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ 5efc7895755ebcd9 │ discharged │ 1060 │ 1a583cd09d676420 │</text>
+  <text x="18" y="566" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ e3eb36c25d03bea1 │ open       │ -    │ -                │</text>
+  <text x="18" y="584" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">└──────────────────┴────────────┴──────┴──────────────────┘</text>
+  <text x="18" y="602" fill="#fca5a5" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">run stored; ledger G1 appended (1 kernel-attested; 0 kernel-checked BEq I9(s); semantic-mismatch=1)</text>
+  <text x="18" y="620" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">proof: uvil:proof@1:7985d405a0822ae92d55e87a651dd0efaef40456b4a16a78e50c6050b967aa2f  (replay offline: uvi</text>
+  <text x="18" y="638" fill="#7dd3fc" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">$ uvil attest uvil:proof@1:7985d405a0822ae...</text>
+  <text x="18" y="656" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">                     attestation replay (leanprover/lean4:v4.33.1)                      </text>
+  <text x="18" y="674" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">┌───────────────────┬──────────────────────────────────────────────────────────────────┐</text>
+  <text x="18" y="692" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ check             │ result                                                           │</text>
+  <text x="18" y="710" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">├───────────────────┼──────────────────────────────────────────────────────────────────┤</text>
+  <text x="18" y="728" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ kernel exit-0     │ ok                                                               │</text>
+  <text x="18" y="746" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ kernel hash match │ ok                                                               │</text>
+  <text x="18" y="764" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">│ kernel_hash       │ 1a583cd09d676420744821c016fa30dc4cb4ae85f17f261383d231b8fe0cf33b │</text>
+  <text x="18" y="782" fill="#e2e8f0" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">└───────────────────┴──────────────────────────────────────────────────────────────────┘</text>
+  <text x="18" y="800" fill="#86efac" xml:space="preserve" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12.5">attestation verified; the pinned kernel accepts this proof file offline</text>
+</svg>

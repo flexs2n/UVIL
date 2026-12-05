@@ -22,7 +22,6 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from gen_failures import TIMEOUT_FAMILY, build_failure_programs  # noqa: E402
-
 from uvil.adapters.boogie.lower import import_module  # noqa: E402
 from uvil.adapters.smt.backends import (  # noqa: E402
     CVC5_ENV_VAR,

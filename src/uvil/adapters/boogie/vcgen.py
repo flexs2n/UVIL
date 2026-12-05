@@ -42,7 +42,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ...artifacts.terms import Term, TermArg
+from ...artifacts.terms import Term, TermArg, term_vars
 from .parser import (
     AssertStmt,
     AssignStmt,
@@ -58,8 +58,29 @@ from .parser import (
 Resolve = Callable[[Term], Term]
 
 
+def _all_term_names(term: Term) -> set[str]:
+    """Every variable or quantifier-binder name appearing anywhere in `term`."""
+    out: set[str] = set()
+    if term.op == "var" and term.args and isinstance(term.args[0], str):
+        out.add(term.args[0])
+        return out
+    if term.op in ("forall", "exists"):
+        if term.args and isinstance(term.args[0], str):
+            out.add(term.args[0])
+        body = term.args[2] if len(term.args) > 2 else None
+        if isinstance(body, Term):
+            out |= _all_term_names(body)
+        return out
+    for a in term.args:
+        if isinstance(a, Term):
+            out |= _all_term_names(a)
+    return out
+
+
 def substitute(term: Term, mapping: dict[str, Term]) -> Term:
-    """Substitute variables by name; quantifier-bound names shadow the mapping."""
+    """Capture-avoiding variable substitution with alpha-renaming on quantifiers."""
+    if not mapping:
+        return term
     op = term.op
     args = term.args
     if op == "var":
@@ -68,11 +89,31 @@ def substitute(term: Term, mapping: dict[str, Term]) -> Term:
             return mapping[name]
         return term
     if op in ("forall", "exists"):
-        name = args[0] if args and isinstance(args[0], str) else None
+        bound = args[0] if args and isinstance(args[0], str) else None
+        sort = args[1] if len(args) > 1 else None
         body = args[2] if len(args) > 2 else None
-        inner = {k: v for k, v in mapping.items() if k != name}
-        new_body = substitute(body, inner) if isinstance(body, Term) else body
-        return Term(op=op, args=[args[0], args[1], new_body])
+        inner = {k: v for k, v in mapping.items() if k != bound}
+        if not inner or not isinstance(body, Term):
+            return Term(op=op, args=[args[0], sort, body])
+        body_fv = term_vars(body) - ({bound} if bound is not None else set())
+        active = {k: v for k, v in inner.items() if k in body_fv}
+        if not active:
+            return Term(op=op, args=[args[0], sort, body])
+        rhs_fv: set[str] = set()
+        for val in active.values():
+            rhs_fv |= term_vars(val)
+        if bound is not None and bound in rhs_fv:
+            avoid = _all_term_names(body) | rhs_fv | set(active.keys()) | {bound}
+            idx = 0
+            fresh = f"{bound}_{idx}"
+            while fresh in avoid:
+                idx += 1
+                fresh = f"{bound}_{idx}"
+            renamed_mapping = {**active, bound: Term(op="var", args=[fresh])}
+            new_body = substitute(body, renamed_mapping)
+            return Term(op=op, args=[fresh, sort, new_body])
+        new_body = substitute(body, active)
+        return Term(op=op, args=[args[0], sort, new_body])
     new_args: list[TermArg] = []
     for a in args:
         new_args.append(substitute(a, mapping) if isinstance(a, Term) else a)

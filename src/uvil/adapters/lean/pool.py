@@ -52,10 +52,13 @@ schema-conformant, ADR-0001-clean.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import queue
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -80,6 +83,10 @@ class PantographNotInstalled(RuntimeError):
     """UVIL_PANTOGRAPH is not set to a built REPL binary (skip-if-absent)."""
 
 
+class PantographTimeout(TimeoutError):
+    """A Pantograph REPL call exceeded its wall-clock timeout."""
+
+
 @dataclass
 class LeanProofState:
     """A partial proof state: the theorem under proof, its session state id,
@@ -92,9 +99,7 @@ class LeanProofState:
     protocol_version: int = _PROTOCOL_VERSION
 
     def to_payload(self) -> str:
-        import json as _json
-
-        return _json.dumps(
+        return json.dumps(
             {
                 "theorem": self.theorem,
                 "stateId": self.stateId,
@@ -162,7 +167,6 @@ class PantographSession:
     """One persistent REPL process; JSON-lines request/response (protocol v2)."""
 
     def __init__(self, command: list[str], start_timeout_s: float = 30.0) -> None:
-        del start_timeout_s  # banner read is blocking; a wedged init dies on read
         self._proc = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -175,38 +179,70 @@ class PantographSession:
         self._closed = False
         self._state_id: int | None = None
         self._theorem: str | None = None
-        self._setup()
+        self._lines: queue.Queue[tuple[str, str]] = queue.Queue()
+        self._reader = threading.Thread(target=self._read_stdout, daemon=True)
+        self._reader.start()
+        self._setup(start_timeout_s=start_timeout_s)
 
-    def _setup(self) -> None:
+    def _read_stdout(self) -> None:
+        stdout = self._proc.stdout
+        if stdout is None:
+            self._lines.put(("eof", ""))
+            return
+        try:
+            for line in stdout:
+                self._lines.put(("line", line))
+        except ValueError:
+            pass
+        finally:
+            self._lines.put(("eof", ""))
+
+    def _terminate(self) -> None:
+        self._closed = True
+        if self._proc.poll() is None:
+            self._proc.kill()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self._proc.wait(timeout=5)
+
+    def _setup(self, start_timeout_s: float = 30.0) -> None:
         """Consume the `ready.` banner, then probe liveness with `stat`."""
-        line = self._read_line()
+        deadline = time.monotonic() + start_timeout_s
+        line = self._read_line(timeout_s=start_timeout_s)
         if line.strip() != "ready.":
-            self._closed = True
+            self._terminate()
             raise RuntimeError(f"pantograph REPL did not announce readiness: {line[:200]!r}")
-        response = self._request({"cmd": "stat", "payload": None})
+        rem = max(0.001, deadline - time.monotonic())
+        response = self._request({"cmd": "stat", "payload": None}, timeout_s=rem)
         if not isinstance(response, dict):
             raise RuntimeError(f"pantograph REPL liveness probe failed: {response!r}")
 
-    def _read_line(self) -> str:
+    def _read_line(self, timeout_s: float | None = None) -> str:
         if self._closed or self._proc.stdout is None:
             raise RuntimeError("pantograph session is closed")
-        line: str = self._proc.stdout.readline()
-        if not line:
+        try:
+            kind, payload = (
+                self._lines.get()
+                if timeout_s is None
+                else self._lines.get(timeout=max(0.0, timeout_s))
+            )
+        except queue.Empty as e:
+            self._terminate()
+            raise PantographTimeout(f"pantograph REPL timed out after {timeout_s}s") from e
+        if kind == "eof":
             self._closed = True
             stderr = self._proc.stderr.read() if self._proc.stderr else ""
             raise RuntimeError(f"pantograph REPL died: {stderr[:500]}")
-        return line
+        return payload
 
     def _request(
         self, payload: dict[str, object], timeout_s: float | None = None
     ) -> dict[str, object]:
-        del timeout_s  # synchronous REPL: a wedged session surfaces on the next read
         if self._closed or self._proc.stdin is None or self._proc.stdout is None:
             raise RuntimeError("pantograph session is closed")
         assert self._proc.stdin is not None and self._proc.stdout is not None
         self._proc.stdin.write(json.dumps(payload, sort_keys=True) + "\n")
         self._proc.stdin.flush()
-        line = self._read_line()
+        line = self._read_line(timeout_s=timeout_s)
         try:
             response: dict[str, object] = json.loads(line)
         except json.JSONDecodeError as e:
@@ -215,10 +251,13 @@ class PantographSession:
 
     # -- v2 proof flow -----------------------------------------------------------
 
-    def start_proof(self, theorem: str) -> None:
+    def start_proof(self, theorem: str, timeout_s: float | None = None) -> None:
         """Open a proof namespace: `goal.start` on the statement term."""
         stmt, _body = split_theorem(theorem)
-        response = self._request({"cmd": "goal.start", "payload": {"expr": stmt}})
+        response = self._request(
+            {"cmd": "goal.start", "payload": {"expr": stmt}},
+            timeout_s=timeout_s,
+        )
         if "error" in response:
             raise RuntimeError(f"goal.start failed: {response.get('desc', response)}")
         state_id = response.get("stateId")
@@ -227,26 +266,36 @@ class PantographSession:
         self._state_id = state_id
         self._theorem = theorem
 
-    def _tactic_response(self, body: str) -> dict[str, object]:
+    def _tactic_response(self, body: str, timeout_s: float | None = None) -> dict[str, object]:
         if self._state_id is None:
             raise RuntimeError("no active proof namespace (call start_proof first)")
         response = self._request(
-            {"cmd": "goal.tactic", "payload": {"stateId": self._state_id, "tactic": body}}
+            {"cmd": "goal.tactic", "payload": {"stateId": self._state_id, "tactic": body}},
+            timeout_s=timeout_s,
         )
         next_state = response.get("nextStateId")
         if isinstance(next_state, int):
             self._state_id = next_state
         return response
 
-    def submit(self, theorem: str) -> LeanVerdict:
+    def submit(self, theorem: str, timeout_s: float | None = None) -> LeanVerdict:
         """Check a full theorem in a fresh namespace (per-obligation isolation).
 
         Attestation gates (discovery-pinned): `nextStateId` present, `goals`
         empty, `hasSorry`/`hasUnsafe` false, final `rootHasSorry` false.
-        Timeouts are enforced on the plain-lean compile path; a synchronous
-        REPL has no cancel, so a wedged session surfaces as a died-REPL error
-        on the next request."""
+        When `timeout_s` elapses, the wedged REPL process is terminated and a
+        `timeout` verdict is returned (never `attested`)."""
         start = time.perf_counter()
+        deadline = (time.monotonic() + timeout_s) if timeout_s is not None else None
+
+        def remaining() -> float | None:
+            if deadline is None:
+                return None
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                self._terminate()
+                raise PantographTimeout(f"pantograph REPL timed out after {timeout_s}s")
+            return rem
 
         def verdict(status: str, native_output: str | None) -> LeanVerdict:
             return LeanVerdict(
@@ -258,11 +307,16 @@ class PantographSession:
             )
 
         try:
-            self.start_proof(theorem)
+            self.start_proof(theorem, timeout_s=remaining())
         except ValueError as e:
             return verdict("failed", str(e))
+        except PantographTimeout as e:
+            return verdict("timeout", str(e))
         _stmt, body = split_theorem(theorem)
-        response = self._tactic_response(body)
+        try:
+            response = self._tactic_response(body, timeout_s=remaining())
+        except PantographTimeout as e:
+            return verdict("timeout", str(e))
         if "error" in response or "nextStateId" not in response:
             messages = json.dumps(response.get("messages", response), sort_keys=True, default=str)
             return verdict("failed", messages)
@@ -270,12 +324,16 @@ class PantographSession:
             return verdict("failed", f"{_SORRY_GATE_NOTE} ({_PROTOCOL_NOTE})")
         if response.get("goals"):
             return verdict("failed", f"proof incomplete: {response.get('goals')!r}")
-        final = self._request(
-            {
-                "cmd": "goal.print",
-                "payload": {"stateId": self._state_id, "goals": False},
-            }
-        )
+        try:
+            final = self._request(
+                {
+                    "cmd": "goal.print",
+                    "payload": {"stateId": self._state_id, "goals": False},
+                },
+                timeout_s=remaining(),
+            )
+        except PantographTimeout as e:
+            return verdict("timeout", str(e))
         if final.get("rootHasSorry"):
             return verdict("failed", _SORRY_GATE_NOTE)
         return verdict("attested", None)
@@ -330,7 +388,11 @@ class PantographSession:
             self._closed = True
             if self._proc.stdin:
                 self._proc.stdin.close()
-            self._proc.wait(timeout=10)
+            try:
+                self._proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+                self._proc.wait(timeout=5)
 
     def __enter__(self) -> PantographSession:
         return self
@@ -361,7 +423,7 @@ class LeanSessionPool:
         return PantographSession(self._command)
 
     def _release(self, session: PantographSession) -> None:
-        if len(self._sessions) < self.size:
+        if not session._closed and len(self._sessions) < self.size:
             self._sessions.append(session)
         else:
             session.close()
@@ -371,10 +433,10 @@ class LeanSessionPool:
     ) -> LeanVerdict:
         """Check one theorem on a pooled session; the session returns to the
         pool with a fresh namespace (isolation between obligations)."""
-        del proof, timeout_s  # the theorem file is self-contained (`by omega`)
+        del proof  # the theorem file is self-contained (`by omega`)
         session = self._acquire()
         try:
-            return session.submit(theorem)
+            return session.submit(theorem, timeout_s=timeout_s)
         finally:
             self._release(session)
 

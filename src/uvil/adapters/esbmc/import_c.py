@@ -738,10 +738,58 @@ def _negate(t: Term) -> Term:
     raise CParseError("negating this condition shape is outside the import subset", 0, "")
 
 
+def _declared_names(stmts: list[Stmt]) -> set[str]:
+    """Collect every variable name declared anywhere in `stmts`."""
+    names: set[str] = set()
+    for stmt in stmts:
+        match stmt:
+            case SDecl(name=name):
+                names.add(name)
+            case SFor(var=var, body=body):
+                names.add(var)
+                names |= _declared_names(body)
+            case SIf(then_body=then_body, else_body=else_body):
+                names |= _declared_names(then_body)
+                names |= _declared_names(else_body)
+            case _Block(stmts=inner):
+                names |= _declared_names(inner)
+            case _:
+                pass
+    return names
+
+
+def _modifies_var(stmts: list[Stmt], var: str) -> Tok | None:
+    """Return the first statement token in `stmts` that assigns or redeclares `var`."""
+    for stmt in stmts:
+        match stmt:
+            case SDecl(name=name, tok=tok) if name == var:
+                return tok
+            case SAssign(name=name, tok=tok) if name == var:
+                return tok
+            case SFor(var=v, tok=tok, body=body):
+                if v == var:
+                    return tok
+                if (hit := _modifies_var(body, var)) is not None:
+                    return hit
+            case SIf(then_body=then_body, else_body=else_body):
+                if (hit := _modifies_var(then_body, var)) is not None:
+                    return hit
+                if (hit := _modifies_var(else_body, var)) is not None:
+                    return hit
+            case _Block(stmts=inner):
+                if (hit := _modifies_var(inner, var)) is not None:
+                    return hit
+            case _:
+                pass
+    return None
+
+
 class _Interpreter:
-    def __init__(self) -> None:
+    def __init__(self, reserved: set[str] | None = None) -> None:
         self.sites: list[_ObligationSite] = []
         self.nondet_counter: dict[str, int] = {}
+        self._reserved: set[str] = set(reserved or ())
+        self._used_nondet: set[str] = set()
 
     def exec_stmts(self, stmts: list[Stmt], paths: list[_Path]) -> None:
         for stmt in stmts:
@@ -819,8 +867,13 @@ class _Interpreter:
 
     def _fresh_nondet(self, name: str) -> Term:
         count = self.nondet_counter.get(name, 0) + 1
+        while True:
+            fresh = name if count == 1 else f"{name}_{count}"
+            if fresh not in self._used_nondet and (count == 1 or fresh not in self._reserved):
+                break
+            count += 1
         self.nondet_counter[name] = count
-        fresh = name if count == 1 else f"{name}_{count}"
+        self._used_nondet.add(fresh)
         return Term(op="var", args=[fresh])
 
     def _exec_if(
@@ -861,6 +914,12 @@ class _Interpreter:
         paths: list[_Path],
         tok: Tok,
     ) -> None:
+        if (clobber_tok := _modifies_var(body, name)) is not None:
+            raise CParseError(
+                f"loop variable {name!r} modified inside loop body (outside the import subset)",
+                clobber_tok.line_no,
+                clobber_tok.line_text,
+            )
         iterations = _iteration_count(start, rel, bound, tok)
         cond_op = {"<": "lt", "<=": "le", ">": "gt", ">=": "ge"}[rel]
         for p in paths:
@@ -883,12 +942,16 @@ class _Interpreter:
                     args=[i_value, Term(op="const", args=[bound])],
                 )
                 inner = _Path(ctx=[*p.ctx, cond], env=dict(p.env))
-                self.exec_stmts(body, [inner])
-                inner.env[name] = Term(
+                body_paths = [inner]
+                self.exec_stmts(body, body_paths)
+                next_val = Term(
                     op="add" if step >= 0 else "sub",
                     args=[i_value, Term(op="const", args=[abs(step)])],
                 )
-                advanced.append(inner)
+                for bp in body_paths:
+                    if bp.alive:
+                        bp.env[name] = next_val
+                        advanced.append(bp)
             paths[:] = advanced
             if len(paths) > MAX_PATHS:
                 raise CParseError(
@@ -1011,7 +1074,7 @@ def _lower_harness(source: str, filename: str) -> CHarnessImport:
     parser.expect_punct("{")
     stmts = parser.parse_body("}")
 
-    interpreter = _Interpreter()
+    interpreter = _Interpreter(reserved=_declared_names(stmts))
     paths = [_Path(ctx=[], env={})]
     interpreter.exec_stmts(stmts, paths)
 
