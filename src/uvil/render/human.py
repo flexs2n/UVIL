@@ -22,7 +22,7 @@ _PREFIX = UNVERIFIED_PREFIX
 
 
 def _vars_text(state: TraceState) -> str:
-    return ", ".join(f"{name} = {value}" for name, value in state.vars.items())
+    return ", ".join(f"{name} = {value}" for name, value in sorted(state.vars.items()))
 
 
 def _loc_text(state: TraceState) -> str:

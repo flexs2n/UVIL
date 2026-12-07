@@ -27,6 +27,5 @@ def to_backend_render(cex: Counterexample) -> str:
     fmt = witness.format if witness is not None else None
     raise NotImplementedError(
         f"no SMT backend render for counterexample kind={cex.kind!r} "
-        f"(witness format={fmt!r}); Trace/Scenario backend renders arrive with "
-        "ESBMC/TLC in M4"
+        f"(witness format={fmt!r}); use render/esbmc for traces or human/common JSON"
     )

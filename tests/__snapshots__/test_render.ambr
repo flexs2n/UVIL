@@ -137,9 +137,9 @@
   '''
   [unverified human rendering]
   trace:
-    step 1: x = 0, pc = entry @ init
-    step 2: x = 1, pc = loop.head
-    step 3: x = 2, pc = exit @ done
+    step 1: pc = entry, x = 0 @ init
+    step 2: pc = loop.head, x = 1
+    step 3: pc = exit, x = 2 @ done
   '''
 # ---
 # name: TestI6Goldens.test_human[valuation]

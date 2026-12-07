@@ -298,8 +298,12 @@ def native_verify(executable: str, dfy_path: Path) -> str:
 
 
 def main() -> int:
-    if "UVIL_ISABELLE" not in os.environ and Path(r"C:\Isabelle2025\isabelle.cmd").exists():
-        os.environ["UVIL_ISABELLE"] = r"C:\Isabelle2025\isabelle.cmd"
+    if "UVIL_ISABELLE" not in os.environ:
+        import shutil
+
+        found_isa = shutil.which("isabelle")
+        if found_isa:
+            os.environ["UVIL_ISABELLE"] = found_isa
 
     CORPUS_DIR.mkdir(parents=True, exist_ok=True)
     for stale in CORPUS_DIR.glob("*.dfy"):

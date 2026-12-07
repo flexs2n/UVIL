@@ -6,7 +6,10 @@ Targets the trust-critical functions:
 - `lean_status` (`src/uvil/adapters/lean/backend.py`)
 - `isabelle_status` (`src/uvil/adapters/isabelle/backend.py`)
 - `obligation_identity`, `obligation_identity_for` (`src/uvil/store/identity.py`)
-- `substitute` (`src/uvil/adapters/boogie/vcgen.py`)
+- `substitute` (`src/uvil/adapters/_common.py`)
+- `check_spec_strength_semantic` (`src/uvil/adapters/smt/strength.py`)
+- `classify_state`, `_classify_one` (`src/uvil/check/guarantees.py`)
+- `_iteration_count` (`src/uvil/adapters/esbmc/import_c.py`)
 
 Runs inside an isolated temporary copy of `src/` (`sys.path.insert(0, tmp_src)`)
 so the workspace tree is never modified on disk.
@@ -64,9 +67,24 @@ TARGETS: tuple[TargetSpec, ...] = (
         ("tests/test_store.py", "tests/test_vcgen.py"),
     ),
     TargetSpec(
-        "uvil/adapters/boogie/vcgen.py",
+        "uvil/adapters/_common.py",
         ("substitute",),
-        ("tests/test_vcgen.py",),
+        ("tests/test_vcgen.py", "tests/test_strata.py", "tests/test_lean_slice.py"),
+    ),
+    TargetSpec(
+        "uvil/adapters/smt/strength.py",
+        ("check_spec_strength_semantic",),
+        ("tests/test_strength.py",),
+    ),
+    TargetSpec(
+        "uvil/check/guarantees.py",
+        ("_classify_one", "classify_state"),
+        ("tests/test_guarantees.py",),
+    ),
+    TargetSpec(
+        "uvil/adapters/esbmc/import_c.py",
+        ("_iteration_count",),
+        ("tests/test_esbmc.py", "tests/test_phase1_phase2_regressions.py"),
     ),
 )
 
@@ -85,8 +103,14 @@ _STR_FLIPS: dict[str, str] = {
     "semantics_model": "semantics_model_mut",
     "program_fragment": "program_fragment_mut",
     "profile_version": "profile_version_mut",
+    "theories": "theories_mut",
     "sequent": "sequent_mut",
     "oblid:": "mutid:",
+    "lossy": "shadow-validated",
+    "shadow-validated": "lossy",
+    "G3": "G1",
+    "G2": "G1",
+    "G1": "G0",
     "forall": "exists",
     "exists": "forall",
     "var": "const",

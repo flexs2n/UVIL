@@ -14,6 +14,7 @@ from uvil.store import (
     merkle_root,
     merkle_verify,
     obligation_identity,
+    obligation_identity_for,
 )
 
 
@@ -227,6 +228,14 @@ def test_parse_artifact_validates_schema_version() -> None:
                 "artifact": obl.model_dump(mode="json"),
             }
         )
+
+
+def test_obligation_identity_golden_hash_kills_key_mutations() -> None:
+    obl = make_obligation()
+    assert (
+        obligation_identity_for(obl)
+        == "oblid:604d4f1c3aca9924ebddf5a9db2967a5195030937168f82eec9f5d6b3e92f92a"
+    )
 
 
 def test_ledger_append_tail_read_matches_full_chain(tmp_path: Path) -> None:

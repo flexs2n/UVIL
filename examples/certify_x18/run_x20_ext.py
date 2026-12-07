@@ -69,9 +69,7 @@ def main() -> int:
         beq_checked = sum(
             1 for e in lean_res.evidence if e.soundness_discipline == "kernel-checked"
         )
-        lean_mismatch = sum(
-            1 for d in lean_res.diagnostics if d.kind == "semantic-mismatch"
-        )
+        lean_mismatch = sum(1 for d in lean_res.diagnostics if d.kind == "semantic-mismatch")
         lean_unproved = sum(1 for d in lean_res.diagnostics if d.kind == "unproved")
 
         isa_summary: str
@@ -81,9 +79,7 @@ def main() -> int:
             record_isabelle(isa_res, store, ledger)
             t_isa = round(time.monotonic() - t0, 2)
             isa_attested = len(isa_res.proofs)
-            isa_mismatch = sum(
-                1 for d in isa_res.diagnostics if d.kind == "semantic-mismatch"
-            )
+            isa_mismatch = sum(1 for d in isa_res.diagnostics if d.kind == "semantic-mismatch")
             isa_unproved = sum(1 for d in isa_res.diagnostics if d.kind == "unproved")
             isa_summary = (
                 f"{isa_attested} attested / {isa_mismatch} semantic-mismatch / "
@@ -120,6 +116,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    if "UVIL_ISABELLE" not in os.environ and Path(r"C:\Isabelle2025\isabelle.cmd").exists():
-        os.environ["UVIL_ISABELLE"] = r"C:\Isabelle2025\isabelle.cmd"
+    if "UVIL_ISABELLE" not in os.environ:
+        import shutil
+
+        found_isa = shutil.which("isabelle")
+        if found_isa:
+            os.environ["UVIL_ISABELLE"] = found_isa
     raise SystemExit(main())

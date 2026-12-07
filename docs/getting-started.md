@@ -62,13 +62,13 @@ Work with individual artifacts and backends:
 uvil put examples/vec_push/obligation.json
 uvil get uvil:obligation@1:<hash>
 uvil schema obligation
-uvil shadows spec.json
+uvil shadows examples/vec_push/spec.json
 uvil render uvil:counterexample@1:<hash> --form human
 uvil translate path/to/file.dfy
 uvil check-esbmc examples/forge_on_uvil/clamp.c --timeout-s 60
 uvil check-isabelle corpora/boogie/mod_reasoning.bpl
-uvil import-strata corpora/strata/generated/safe_00.st
-uvil import-verus corpora/vericontest/generated/safe_00.rs
+uvil import-strata corpora/strata/generated/gen_add_comm.st
+uvil import-verus corpora/vericontest/generated/gen_add_comm.rs
 uvil record-translator
 uvil guarantees --emit --certify
 uvil ledger verify
