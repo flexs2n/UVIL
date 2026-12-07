@@ -244,11 +244,7 @@ def make_live_agent() -> RepairAgent:
     provider = os.environ.get(PROVIDER_ENV, "").strip().lower()
     if provider == "anthropic":
         return AnthropicRepairAgent()
-    if (
-        not provider
-        and os.environ.get(BASE_URL_ENV) is None
-        and os.environ.get(ANTHROPIC_KEY_ENV)
-    ):
+    if not provider and os.environ.get(BASE_URL_ENV) is None and os.environ.get(ANTHROPIC_KEY_ENV):
         return AnthropicRepairAgent()
     if provider in _OPENAI_COMPATIBLE_PROVIDERS:
         return LLMRepairAgent()

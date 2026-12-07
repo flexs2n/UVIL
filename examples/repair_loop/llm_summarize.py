@@ -70,12 +70,8 @@ def main() -> int:
         for fam in FAMILY_ORDER:
             f = e["families"].get(fam)
             if f:
-                print(
-                    f"| {fam} | {f['n']} | {f['successes']} | {f['claim_kept']} |"
-                )
-        print(
-            f"| **total** | {e['total']} | {e['successes']} | {e['claim_kept']} |"
-        )
+                print(f"| {fam} | {f['n']} | {f['successes']} | {f['claim_kept']} |")
+        print(f"| **total** | {e['total']} | {e['successes']} | {e['claim_kept']} |")
         print(
             f"tokens: {e['total_prompt_tokens']} prompt + "
             f"{e['total_completion_tokens']} completion; "
