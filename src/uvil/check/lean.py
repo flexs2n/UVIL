@@ -44,6 +44,7 @@ from ..artifacts import (
     Verdict,
     artifact_id,
     sha256_hex,
+    validate_artifact_registries,
 )
 from ..artifacts.proof import BackendDescriptor, Checker, ProofPayload
 from ..artifacts.run import KernelAttestation, ToolDescriptor
@@ -85,6 +86,8 @@ def check_lean(
     semantics are identical on both paths."""
     if not obligations:
         raise ValueError("check_lean() requires at least one obligation")
+    for obl in obligations:
+        validate_artifact_registries(obl)
     backend = LeanBackend(check_timeout_s=check_timeout_s)
 
     result = LeanCheckResult(source_obligations=list(obligations))

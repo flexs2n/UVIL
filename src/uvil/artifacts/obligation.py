@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import Artifact
 from .terms import Term
@@ -22,6 +22,8 @@ ObligationStatus = Literal["open", "discharged", "refuted", "timeout", "vacuous"
 
 
 class Sequent(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     context: list[Term] = []
     goal: Term
     # Name -> SMT-LIB sort for free variables of the sequent (e.g. {"x": "Int"}).
@@ -32,6 +34,8 @@ class Sequent(BaseModel):
 
 
 class CostBudget(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     solver_ms: int | None = None
     kernel_ms: int | None = None
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import Artifact
 
@@ -20,6 +20,8 @@ SoundnessDiscipline = Literal[
 
 
 class Residuals(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     assumptions_added: list[str] = []
     dropped_fragments: list[str] = []
     residual_obligations: list[str] = []

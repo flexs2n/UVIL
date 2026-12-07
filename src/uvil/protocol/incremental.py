@@ -40,6 +40,7 @@ from ..artifacts import Run, Translation, Verdict, artifact_id, sha256_hex
 from ..artifacts.obligation import Obligation
 from ..artifacts.run import ToolDescriptor
 from ..artifacts.translation import Residuals
+from ..artifacts.validation import validate_artifact_registries
 from ..check.core import CheckResult, SmtBackend, _record_with_entry, check
 from ..ledger import Ledger
 from ..store import ContentStore, merkle_root
@@ -90,6 +91,8 @@ def check_incremental(
         raise ValueError(f"unknown discipline: {discipline!r} (expected 'none' or 'roundtrip')")
     if not obligations:
         raise ValueError("check_incremental() requires at least one obligation")
+    for obl in obligations:
+        validate_artifact_registries(obl)
     engine = SmtBackend(backend)
     cache = VerdictCache(store.root / CACHE_FILENAME)
 

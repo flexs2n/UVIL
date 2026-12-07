@@ -18,6 +18,7 @@ from ..artifacts import (
     Verdict,
     artifact_id,
     sha256_hex,
+    validate_artifact_registries,
 )
 from ..artifacts.run import ToolDescriptor
 from ..artifacts.translation import Residuals
@@ -86,6 +87,8 @@ def check(
         raise ValueError(f"unknown discipline: {discipline!r} (expected 'none' or 'roundtrip')")
     if not obligations:
         raise ValueError("check() requires at least one obligation")
+    for obl in obligations:
+        validate_artifact_registries(obl)
     engine = SmtBackend(backend)
     result = CheckResult(source_obligations=list(obligations))
     verdicts: list[Verdict] = []

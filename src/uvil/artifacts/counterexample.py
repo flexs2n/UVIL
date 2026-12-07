@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import Artifact
 from .terms import Term
@@ -19,16 +19,22 @@ CounterexampleKind = Literal["valuation", "trace", "scenario", "counterspec"]
 
 
 class SharedRender(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     smt_lib_valuation: str | None = None
     human_summary: str | None = None
 
 
 class BackendWitness(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     format: str
     payload: Any = None
 
 
 class TraceState(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     vars: dict[str, str] = {}
     loc: str | None = None
 

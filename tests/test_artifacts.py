@@ -112,3 +112,63 @@ def test_parse_artifact_rejects_wrong_type() -> None:
 def test_artifact_type_of_rejects_malformed() -> None:
     with pytest.raises(ValueError, match="malformed artifact id"):
         artifact_type_of("not-an-id")
+
+
+def test_terms_sorts_and_ops_align_with_theory_registry() -> None:
+    from uvil.artifacts.terms import _SMT_OPS, CORE_SORTS
+    from uvil.theories import DEFAULT_REGISTRY
+
+    entries = DEFAULT_REGISTRY.list()
+    registered_sorts = {s for entry in entries for s in entry.sorts}
+    registered_ops = {op for entry in entries for op in entry.ops}
+    assert {s for s in CORE_SORTS if s != "opaque"} <= registered_sorts
+    assert set(_SMT_OPS) <= registered_ops
+
+
+def test_nested_artifact_models_are_frozen() -> None:
+    from pydantic import ValidationError
+
+    from uvil.artifacts.counterexample import BackendWitness, TraceState
+
+    obl = make_obligation()
+    spec = make_spec()
+    cex = make_counterexample("obl:x")
+    witness = BackendWitness(format="raw", payload="sat")
+    trace_state = TraceState(vars={"x": "0"}, loc="init")
+    diag = make_diagnostic("obl:x")
+    run = make_run(["obl:x"])
+    proof = make_proof("obl:x")
+    trans = make_translation("uvil:obligation@1:a", "uvil:obligation@1:b")
+
+    for nested, attr, val in (
+        (obl.sequent, "goal", obl.sequent.goal),
+        (obl.cost_budget, "solver_ms", 999),
+        (spec.contracts, "modifies", []),
+        (spec.shadows[0], "name", "mut"),
+        (cex.shared_render, "human_summary", "mut"),
+        (witness, "format", "mut"),
+        (trace_state, "loc", "mut"),
+        (diag.loc, "line", 99),
+        (run.tool, "name", "mut"),
+        (run.verdicts[0], "status", "refuted"),
+        (proof.backend, "name", "mut"),
+        (proof.payload, "format", "mut"),
+        (proof.checker, "entry", "mut"),
+        (trans.residuals, "assumptions_added", ["x"]),
+    ):
+        assert nested is not None
+        with pytest.raises(ValidationError):
+            setattr(nested, attr, val)
+
+
+def test_validate_artifact_registries_checks_models_and_theories() -> None:
+    from uvil.artifacts import validate_artifact_registries
+
+    obl = make_obligation()
+    validate_artifact_registries(obl)
+
+    with pytest.raises(ValueError, match="unregistered semantics_model"):
+        validate_artifact_registries(obl.model_copy(update={"semantics_model": "model:bogus.v0"}))
+
+    with pytest.raises(ValueError, match="unregistered theory reference"):
+        validate_artifact_registries(obl.model_copy(update={"theories": ["uvil.core.bogus@1"]}))

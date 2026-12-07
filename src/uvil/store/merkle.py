@@ -24,7 +24,8 @@ def _promote_hash(node: str) -> str:
 
 
 def _levels(artifact_hashes: list[str]) -> list[list[str]]:
-    level = sorted(_leaf_hash(h) for h in artifact_hashes)
+    # Deduplicate so merkle_root over a set of artifact hashes is set-idempotent.
+    level = sorted({_leaf_hash(h) for h in artifact_hashes})
     levels: list[list[str]] = []
     while len(level) > 1:
         levels.append(level)

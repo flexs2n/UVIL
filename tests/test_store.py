@@ -209,8 +209,11 @@ def test_obligation_hash_injective_enough(a: int, b: int) -> None:
 
 
 def test_merkle_odd_leaf_does_not_collide_with_duplicate() -> None:
-    a, b, c = "a" * 64, "b" * 64, "c" * 64
-    assert merkle_root([a, b, c]) != merkle_root([a, b, c, c])
+    a, b, c, d = "a" * 64, "b" * 64, "c" * 64, "d" * 64
+    # Set-idempotence: duplicate hashes collapse before hashing.
+    assert merkle_root([a, b, c]) == merkle_root([a, b, c, c])
+    assert merkle_root([a, b, c]) == merkle_root([a, b, c, b])
+    assert merkle_root([a, b, c]) != merkle_root([a, b, c, d])
     root = merkle_root([a, b, c])
     for target in (a, b, c):
         assert merkle_verify(target, root, merkle_branches([a, b, c], target))

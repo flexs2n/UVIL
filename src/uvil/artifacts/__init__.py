@@ -23,6 +23,7 @@ from .run import Run, Verdict
 from .spec import Specification
 from .terms import Term, term_vars, to_smt
 from .translation import SoundnessDiscipline, Translation
+from .validation import validate_artifact_registries
 
 __all__ = [
     "Artifact",
@@ -50,4 +51,5 @@ __all__ = [
     "sha256_hex",
     "term_vars",
     "to_smt",
+    "validate_artifact_registries",
 ]

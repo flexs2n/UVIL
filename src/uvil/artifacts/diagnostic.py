@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import Artifact
 
@@ -22,6 +22,8 @@ DiagnosticKind = Literal["unproved", "vacuous", "timeout", "parse", "semantic-mi
 
 
 class Loc(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     file: str | None = None
     line: int | None = None
     col: int | None = None
@@ -29,6 +31,8 @@ class Loc(BaseModel):
 
 
 class LlmExplanation(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     text: str
     unverified: Literal[True] = True
 

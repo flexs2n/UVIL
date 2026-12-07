@@ -10,7 +10,7 @@ import typer
 from rich.console import Console
 
 from ..adapters.boogie.lower import ImportResult, import_module
-from ..artifacts import Artifact, Obligation, parse_artifact
+from ..artifacts import Artifact, Obligation, parse_artifact, validate_artifact_registries
 from ..ledger import Ledger
 from ..store import ContentStore
 
@@ -154,6 +154,12 @@ def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
     if not obligations:
         err.print("[red]error[/red] no obligations found in input")
         raise typer.Exit(code=1)
+    for obl in obligations:
+        try:
+            validate_artifact_registries(obl)
+        except ValueError as e:
+            err.print(f"[red]error[/red] {e}")
+            raise typer.Exit(code=1) from e
     return obligations
 
 

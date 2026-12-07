@@ -9,18 +9,22 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from .base import Artifact
 
 
 class BackendDescriptor(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     name: str
     version: str
     kernel_hash: str | None = None
 
 
 class ProofPayload(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     format: str
     location: str | None = None
     inline: str | None = None
@@ -28,6 +32,8 @@ class ProofPayload(BaseModel):
 
 
 class Checker(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     entry: str
     independent: bool = False
     version: str | None = None

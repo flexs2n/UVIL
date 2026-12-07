@@ -8,19 +8,23 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import Artifact
 from .obligation import ObligationStatus
 
 
 class ToolDescriptor(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     name: str
     version: str
     flags: list[str] = []
 
 
 class Verdict(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     obligation_ref: str
     status: ObligationStatus
     time_ms: int | None = None
@@ -28,6 +32,8 @@ class Verdict(BaseModel):
 
 
 class KernelAttestation(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     backend: str
     kernel_hash: str
     checked: bool = False

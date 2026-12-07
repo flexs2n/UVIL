@@ -226,7 +226,7 @@ def test_lean_encoder_rejects_reserved_keywords() -> None:
     obl = Obligation(
         spec_ref="uvil:specification@1:" + "a" * 64,
         program_ref="uvil:program@1:" + "b" * 64,
-        semantics_model="model:core.v1",
+        semantics_model="model:why3-memory.v1",
         sequent=Sequent(
             context=[],
             goal=Term(op="ge", args=[Term(op="var", args=["let"]), Term(op="const", args=[0])]),

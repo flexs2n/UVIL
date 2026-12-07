@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 
 TermArg = Union["Term", int, float, bool, str, None]
 
-CORE_SORTS = ("int", "real", "bool", "array", "bitvec", "adt", "opaque")
+CORE_SORTS = ("int", "real", "bool", "array", "bitvec", "adt", "seq", "opaque")
 
 _SMT_OPS: dict[str, str] = {
     "and": "and",

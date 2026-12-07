@@ -238,7 +238,7 @@ def test_shadows_json_and_strict_flags(workspace: Path) -> None:
     spec = Specification(
         profile="uvil.boogie@1",
         theories=["uvil.core.int@1"],
-        semantics_model="model:core.v1",
+        semantics_model="model:why3-memory.v1",
         subject="vacuous",
         contracts=Contracts(requires=[t_ge(var("x"), const(0))]),
         shadows=[

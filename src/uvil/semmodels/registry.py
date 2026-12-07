@@ -154,6 +154,28 @@ VERUS_SUBSET_V1 = SemanticsModelEntry(
 )
 
 
+SMTLIB2_V1 = SemanticsModelEntry(
+    model_id="model:smtlib2.v1",
+    name="smtlib2",
+    version="v1",
+    description=(
+        "Direct SMT-LIB v2 query ingestion model: declarations and assertions parsed "
+        "through the shared-theory AST over Int/Real/Bool/Array/Seq/BitVec. "
+        "Constructs outside the core AST fail loud with I7 semantic-mismatch."
+    ),
+    theories=(
+        "uvil.core.int@1",
+        "uvil.core.real@1",
+        "uvil.core.bool@1",
+        "uvil.core.array@1",
+        "uvil.core.seq@1",
+        "uvil.core.bitvec@1",
+    ),
+    profiles=("uvil.smtlib2@1",),
+    citation="Barrett, Fontaine, Tinelli. The SMT-LIB Standard Version 2.6.",
+)
+
+
 class SemanticsModelRegistry:
     def __init__(self) -> None:
         self._models: dict[str, SemanticsModelEntry] = {}
@@ -179,3 +201,4 @@ DEFAULT_REGISTRY.register(ESBMC_GOTO_V1)
 DEFAULT_REGISTRY.register(STRATA_CORE_V1)
 DEFAULT_REGISTRY.register(AENEAS_FUNCTIONAL_V1)
 DEFAULT_REGISTRY.register(VERUS_SUBSET_V1)
+DEFAULT_REGISTRY.register(SMTLIB2_V1)

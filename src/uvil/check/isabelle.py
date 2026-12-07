@@ -42,6 +42,7 @@ from ..artifacts import (
     Verdict,
     artifact_id,
     sha256_hex,
+    validate_artifact_registries,
 )
 from ..artifacts.proof import BackendDescriptor, Checker, ProofPayload
 from ..artifacts.run import KernelAttestation, ToolDescriptor
@@ -73,6 +74,8 @@ def check_isabelle(
     bundle (hard error)."""
     if not obligations:
         raise ValueError("check_isabelle() requires at least one obligation")
+    for obl in obligations:
+        validate_artifact_registries(obl)
     backend = IsabelleBackend(check_timeout_s=check_timeout_s)
 
     result = IsabelleCheckResult(source_obligations=list(obligations))

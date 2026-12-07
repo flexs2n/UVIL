@@ -11,13 +11,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .base import Artifact
 from .terms import Term
 
 
 class Contracts(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     requires: list[Term] = []
     ensures: list[Term] = []
     modifies: list[str] = []
@@ -26,17 +28,23 @@ class Contracts(BaseModel):
 
 
 class TemporalFormula(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     kind: Literal["ltl", "tla"]
     formula: str
 
 
 class OpaqueAxiom(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     ty: str
     axiom_id: str
     statement: str | None = None
 
 
 class ShadowHypothesis(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     name: str
     formula: Term
     expect: Literal["refute", "accept"]
