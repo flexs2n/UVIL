@@ -181,13 +181,6 @@ class Cvc5Backend:
         return self._parse_output(combined, elapsed_ms)
 
     def _parse_output(self, output: str, elapsed_ms: int) -> SmtVerdict:
-        if "timeout" in output.lower() or "interrupted" in output.lower():
-            return SmtVerdict(
-                status="timeout",
-                model=None,
-                solver_version=self.cvc5_version,
-                time_ms=elapsed_ms,
-            )
         lines = [
             ln.strip() for ln in output.splitlines() if ln.strip() and not ln.startswith("cvc5")
         ]
@@ -201,6 +194,13 @@ class Cvc5Backend:
                     solver_version=self.cvc5_version,
                     time_ms=elapsed_ms,
                 )
+        if "timeout" in output.lower() or "interrupted" in output.lower():
+            return SmtVerdict(
+                status="timeout",
+                model=None,
+                solver_version=self.cvc5_version,
+                time_ms=elapsed_ms,
+            )
         # no verdict line at all: treat as unknown, never as success
         return SmtVerdict(
             status="unknown", model=None, solver_version=self.cvc5_version, time_ms=elapsed_ms

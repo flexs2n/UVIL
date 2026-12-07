@@ -199,7 +199,7 @@ class EsbmcBackend:
             report_path = workdir / "report.json"
             report_json = report_path.read_text(encoding="utf-8") if report_path.exists() else None
         return EsbmcVerdict(
-            status=_classify(output),
+            status=_classify(output, proc.returncode),
             esbmc_version=self.esbmc_version,
             time_ms=elapsed_ms,
             raw_output=output,
@@ -216,11 +216,11 @@ class EsbmcBackend:
         return [entry for entry in parsed if isinstance(entry, dict)]
 
 
-def _classify(output: str) -> EsbmcStatus:
+def _classify(output: str, returncode: int = 0) -> EsbmcStatus:
     """Verdict-line classification (discovery-pinned strings). Unknown shapes
     stay unknown - never upgraded."""
-    if "VERIFICATION SUCCESSFUL" in output:
-        return "verified"
     if "VERIFICATION FAILED" in output:
         return "violated"
+    if "VERIFICATION SUCCESSFUL" in output and returncode == 0:
+        return "verified"
     return "unknown"

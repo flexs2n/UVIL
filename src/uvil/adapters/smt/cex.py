@@ -45,19 +45,49 @@ def _find_define_funs(node: object) -> list[list[object]]:
     return found
 
 
-def _to_const(value: str) -> Term | None:
-    if value == "true":
-        return Term(op="const", args=[True])
-    if value == "false":
-        return Term(op="const", args=[False])
-    try:
-        return Term(op="const", args=[int(value)])
-    except ValueError:
-        pass
-    try:
-        return Term(op="const", args=[float(value)])
-    except ValueError:
-        return None
+def _to_const(value: object) -> Term | None:
+    if isinstance(value, str):
+        if value == "true":
+            return Term(op="const", args=[True])
+        if value == "false":
+            return Term(op="const", args=[False])
+        try:
+            return Term(op="const", args=[int(value)])
+        except ValueError:
+            pass
+        try:
+            return Term(op="const", args=[float(value)])
+        except ValueError:
+            return None
+    if isinstance(value, list):
+        if len(value) == 2 and value[0] == "-":
+            inner = _to_const(value[1])
+            if (
+                inner is not None
+                and inner.op == "const"
+                and inner.args
+                and isinstance(inner.args[0], (int, float))
+                and not isinstance(inner.args[0], bool)
+            ):
+                return Term(op="const", args=[-inner.args[0]])
+            return None
+        if len(value) == 3 and value[0] == "/":
+            num = _to_const(value[1])
+            den = _to_const(value[2])
+            if (
+                num is not None
+                and den is not None
+                and num.op == "const"
+                and den.op == "const"
+                and isinstance(num.args[0], (int, float))
+                and not isinstance(num.args[0], bool)
+                and isinstance(den.args[0], (int, float))
+                and not isinstance(den.args[0], bool)
+                and den.args[0] != 0
+            ):
+                return Term(op="const", args=[num.args[0] / den.args[0]])
+            return None
+    return None
 
 
 def parse_model_valuation(model_text: str) -> dict[str, Term]:
@@ -67,11 +97,7 @@ def parse_model_valuation(model_text: str) -> dict[str, Term]:
         # (define-fun name () Sort Value)
         if len(entry) != 5 or not isinstance(entry[1], str):
             continue
-        value = entry[4]
-        if isinstance(value, list):
-            continue  # non-scalar (array/lambda/ BV concat...) - stays in raw text
-        assert isinstance(value, str)
-        term = _to_const(value)
+        term = _to_const(entry[4])
         if term is not None:
             valuation[entry[1]] = term
     return valuation

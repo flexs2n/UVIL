@@ -297,6 +297,30 @@ for line in sys.stdin:
         healthy.close()
 
 
+def test_pool_submit_maps_goal_start_error_to_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    err_repl = tmp_path / "err_repl.py"
+    err_repl.write_text(
+        """
+import json, sys
+print("ready.", flush=True)
+for line in sys.stdin:
+    req = json.loads(line)
+    if req.get("cmd") == "stat":
+        print(json.dumps({"nGoals": 0}), flush=True)
+    elif req.get("cmd") == "goal.start":
+        print(json.dumps({"error": "parse", "desc": "expected term"}), flush=True)
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(PANTOGRAPH_ENV_VAR, str(err_repl))
+    with LeanSessionPool(size=1) as pool:
+        verdict = pool.submit("theorem t : (1 : Int) = 1 := by omega")
+    assert verdict.status == "failed"
+    assert "expected term" in (verdict.native_output or "")
+
+
 # --- live Pantograph (env-gated only) -----------------------------------------------
 
 LIVE = os.environ.get(PANTOGRAPH_ENV_VAR)

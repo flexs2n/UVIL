@@ -79,3 +79,13 @@ def test_vec_goal_terms() -> None:
 def test_obligation_sequent_defaults(obligation: Obligation) -> None:
     assert obligation.status == "open"
     assert obligation.sequent.context != []
+
+
+def test_const_negative_and_small_float_render_standard_smt() -> None:
+    assert to_smt(T.const(-5)) == "(- 5)"
+    assert to_smt(T.const(-2.5)) == "(- 2.5)"
+    assert to_smt(T.const(1e-7)) == "0.0000001"
+    with pytest.raises(ValueError, match="non-finite"):
+        to_smt(T.const(float("nan")))
+    with pytest.raises(ValueError, match="non-finite"):
+        to_smt(T.const(float("inf")))

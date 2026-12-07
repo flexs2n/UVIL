@@ -1074,6 +1074,13 @@ def import_c(source: str, filename: str = "input.c") -> CImportResult:
 
 def _lower_harness(source: str, filename: str) -> CHarnessImport:
     tokens = _tokenize(source)
+    if not tokens:
+        first_line = source.splitlines()[0] if source.splitlines() else ""
+        raise CParseError(
+            "the import subset accepts a single `int main(void) { ... }` harness",
+            1,
+            first_line,
+        )
     parser = _Parser(tokens)
     # accept an optional `int main(void) { ... }` wrapper
     tok0 = tokens[0]
@@ -1097,6 +1104,13 @@ def _lower_harness(source: str, filename: str) -> CHarnessImport:
     parser.expect_punct(")")
     parser.expect_punct("{")
     stmts = parser.parse_body("}")
+    extra = parser.peek()
+    if extra is not None:
+        raise CParseError(
+            "statements after main's body are outside the import subset",
+            extra.line_no,
+            extra.line_text,
+        )
 
     interpreter = _Interpreter(reserved=_declared_names(stmts))
     paths = [_Path(ctx=[], env={})]

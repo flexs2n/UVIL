@@ -220,7 +220,7 @@ class IsabelleBackend:
             except subprocess.TimeoutExpired:
                 return (
                     False,
-                    f"isabelle build exceeded the {self.check_timeout_s}s budget",
+                    f"isabelle build timeout: exceeded the {self.check_timeout_s}s budget",
                     int((time.perf_counter() - start) * 1000),
                 )
             elapsed_ms = int((time.perf_counter() - start) * 1000)

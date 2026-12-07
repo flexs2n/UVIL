@@ -8,6 +8,8 @@ structure, not meaning (P6): adapters interpret it into backend syntax.
 
 from __future__ import annotations
 
+import math
+from decimal import Decimal
 from typing import Union
 
 from pydantic import BaseModel, ConfigDict
@@ -149,13 +151,28 @@ def t_exists(name: str, sort: str, body: TermArg) -> Term:
     return _wrap("exists", name, sort, body)
 
 
+def _render_nonneg_float(value: float) -> str:
+    if value == int(value):
+        return f"{value:.1f}"
+    text = format(Decimal(str(value)), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+        if "." not in text:
+            text += ".0"
+    return text
+
+
 def _render_const(value: int | float | bool) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, float):
-        if value == int(value):
-            return f"{value:.1f}"
-        return repr(value)
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite float constant is not valid SMT-LIB2: {value!r}")
+        if value < 0 or (value == 0.0 and math.copysign(1.0, value) < 0):
+            return f"(- {_render_nonneg_float(abs(value))})"
+        return _render_nonneg_float(value)
+    if value < 0:
+        return f"(- {-value})"
     return str(value)
 
 
@@ -183,7 +200,12 @@ def to_smt(term: Term) -> str:
         if len(args) != 3 or not (isinstance(args[0], str) and isinstance(args[1], str)):
             raise ValueError(f"{op} term requires (name, sort, body) arguments")
         body = args[2]
-        body_s = to_smt(body) if isinstance(body, Term) else str(body)
+        if isinstance(body, Term):
+            body_s = to_smt(body)
+        elif isinstance(body, bool):
+            body_s = "true" if body else "false"
+        else:
+            body_s = str(body)
         return f"({op} (({args[0]} {args[1]})) {body_s})"
 
     smt_op = _SMT_OPS.get(op)

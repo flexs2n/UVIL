@@ -101,6 +101,14 @@ def test_cvc5_backend_requires_env_or_binary(monkeypatch: pytest.MonkeyPatch) ->
         Cvc5Backend()
 
 
+def test_cvc5_parse_output_does_not_misclassify_timeout_variable_in_model() -> None:
+    backend = Cvc5Backend.__new__(Cvc5Backend)
+    backend.cvc5_version = "1.2.1"
+    verdict = backend._parse_output("sat\n(\n(define-fun timeout () Int 0)\n)\n", 12)
+    assert verdict.status == "sat"
+    assert verdict.model is not None and "timeout" in verdict.model
+
+
 CVC5 = os.environ.get("UVIL_CVC5")
 
 

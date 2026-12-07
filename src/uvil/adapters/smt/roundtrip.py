@@ -170,11 +170,17 @@ def roundtrip_validate(obl: Obligation) -> RoundtripResult:
     script = encode_assertions(obl)
     recon = _Reconstructor()
     solver = z3.Solver()
-    solver.from_string(script)
-    assertions = list(solver.assertions())
+    try:
+        solver.from_string(script)
+    except z3.Z3Exception as e:
+        recon.diverge(f"z3 failed to parse encoded script: {e}")
+        assertions: list[Any] = []
+    else:
+        assertions = list(solver.assertions())
 
     if not assertions:
-        recon.diverge("encoded script produced no assertions")
+        if not recon.divergences:
+            recon.diverge("encoded script produced no assertions")
         recon_context: list[Term] = []
         recon_goal: Term | None = None
     else:

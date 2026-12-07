@@ -27,8 +27,10 @@ class OpaqueTermError(ValueError):
 def _assertions(obl: Obligation) -> list[str]:
     from ...artifacts.terms import to_smt
 
-    lines = [f"(assert {to_smt(t)})" for t in obl.sequent.context]
+    lines: list[str] = []
     try:
+        for t in obl.sequent.context:
+            lines.append(f"(assert {to_smt(t)})")
         lines.append(f"(assert (not {to_smt(obl.sequent.goal)}))")
     except ValueError as e:
         raise OpaqueTermError(str(e)) from e

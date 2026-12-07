@@ -281,3 +281,16 @@ def test_cli_check_discipline_flag(tmp_path, monkeypatch) -> None:
     bad.write_text("procedure q(x: int)\n{\n  assert x >= 0;\n}\n")
     result = runner.invoke(app, ["check", str(bad), "--discipline", "kernel"])
     assert result.exit_code != 0  # unknown discipline fails loud
+
+
+def test_roundtrip_records_lossy_instead_of_crashing_on_z3_parse_error() -> None:
+    # Unknown SMT sort triggers z3.Z3Exception on parse-back;
+    # roundtrip_validate must record a lossy I9 rather than crashing check().
+    bad_obl = _obligation_with_goal(t_eq(var("x"), const(1)), var_sorts={"x": "BogusSort"})
+    rt = roundtrip_validate(bad_obl)
+    assert not rt.lossless
+    assert rt.translation.soundness_discipline == "lossy"
+    assert any("z3 failed to parse" in d for d in rt.divergences)
+    checked = check([bad_obl], backend="z3", discipline="roundtrip")
+    assert checked.translations[0].soundness_discipline == "lossy"
+    assert checked.obligations[0].status == "open"

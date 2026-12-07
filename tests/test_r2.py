@@ -90,3 +90,17 @@ def test_r2_added_requires_is_hard_error() -> None:
     lowered = _spec([t_ge(var("y"), const(0))], requires=[t_eq(var("x"), const(0))])
     with pytest.raises(SpecWeakeningError, match="requires"):
         check_spec_strength(source, lowered)
+
+
+def test_parse_model_valuation_negative_and_rational_literals() -> None:
+    model = (
+        "((define-fun x () Int (- 5)) "
+        "(define-fun r () Real (- 2.5)) "
+        "(define-fun q () Real (/ 1 2)) "
+        "(define-fun nq () Real (- (/ 3 4))))"
+    )
+    valuation = parse_model_valuation(model)
+    assert valuation["x"].args[0] == -5
+    assert valuation["r"].args[0] == -2.5
+    assert valuation["q"].args[0] == 0.5
+    assert valuation["nq"].args[0] == -0.75

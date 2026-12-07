@@ -59,3 +59,14 @@ def test_opaque_term_surfaces_error() -> None:
     with pytest.raises(OpaqueTermError) as e:
         encode_assertions(rebuilt)
     assert "opaque" in e.value.native_message
+
+
+def test_opaque_term_in_context_surfaces_error() -> None:
+    data = make_obligation().model_dump()
+    data["sequent"]["context"] = [
+        Term(op="opaque", args=["FractionalPerm", "axiom-42"]).model_dump(mode="json")
+    ]
+    rebuilt = Obligation.model_validate(data)
+    with pytest.raises(OpaqueTermError) as e:
+        encode_assertions(rebuilt)
+    assert "opaque" in e.value.native_message

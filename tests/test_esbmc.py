@@ -617,3 +617,45 @@ def test_import_diverging_for_loop_fails_loud(header: str) -> None:
     res = import_c(src, "diverge.c")
     assert not res.ok
     assert res.diagnostics[0].kind == "parse"
+
+
+def test_import_empty_and_trailing_tokens_fail_loud() -> None:
+    empty = import_c("/* only a comment */\n", "empty.c")
+    assert not empty.ok
+    assert empty.diagnostics[0].kind == "parse"
+
+    trailing = import_c("int main(void) { return 0; } int extra(void) { return 1; }", "trail.c")
+    assert not trailing.ok
+    assert trailing.diagnostics[0].kind == "parse"
+
+
+def test_esbmc_classify_requires_zero_exit_and_checks_failed_first() -> None:
+    from uvil.adapters.esbmc.backend import _classify
+
+    assert _classify("VERIFICATION SUCCESSFUL\nVERIFICATION FAILED", 1) == "violated"
+    assert _classify("VERIFICATION SUCCESSFUL", 1) == "unknown"
+    assert _classify("VERIFICATION SUCCESSFUL", 0) == "verified"
+
+
+def test_cli_check_esbmc_handles_timeout_without_keyerror(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from uvil.cli import app
+
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    runner.invoke(app, ["init"])
+    safe = tmp_path / "safe.c"
+    safe.write_text(SAFE_SRC, encoding="utf-8")
+
+    class FakeBackend:
+        def __init__(self) -> None:
+            pass
+
+        def run_source(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+            return _verdict("timeout")
+
+    monkeypatch.setattr("uvil.check.esbmc.EsbmcBackend", FakeBackend)
+    res = runner.invoke(app, ["check-esbmc", str(safe)])
+    assert res.exit_code == 0, res.output
+    assert "timeout" in res.output

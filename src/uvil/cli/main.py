@@ -659,9 +659,7 @@ def check_esbmc_cmd(
     table.add_column("status")
     table.add_column("ms")
     table.add_column("verdict")
-    by_ref = {v.obligation_ref: v for v in result.run.verdicts}
-    for obl in result.obligations:
-        v = by_ref[artifact_id(obl)]
+    for v in result.run.verdicts:
         table.add_row(
             v.obligation_ref.rsplit(":", 1)[-1][:16],
             v.status,

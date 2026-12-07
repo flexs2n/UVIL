@@ -298,3 +298,21 @@ def test_cli_check_isabelle_attests(tmp_path, monkeypatch) -> None:
     result = runner.invoke(app, ["check-isabelle", str(bpl)])
     assert result.exit_code == 0, result.output
     assert "HOL-attested" in result.output
+
+
+def test_isabelle_timeout_is_classified_as_timeout(monkeypatch) -> None:
+    import subprocess
+
+    monkeypatch.setattr("uvil.adapters.isabelle.backend.find_isabelle", lambda: "/fake/isabelle")
+    monkeypatch.setattr(
+        "uvil.adapters.isabelle.backend.IsabelleBackend._verify_version",
+        lambda self: PINNED_ISABELLE,
+    )
+
+    def raise_timeout(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise subprocess.TimeoutExpired(cmd="isabelle", timeout=0.1)
+
+    monkeypatch.setattr("uvil.adapters.isabelle.backend.subprocess.run", raise_timeout)
+    backend = IsabelleBackend(check_timeout_s=0.1)
+    verdicts = backend.check_batch(['theorem t: "(1::int) = 1" by arith'])
+    assert [v.status for v in verdicts] == ["timeout"]

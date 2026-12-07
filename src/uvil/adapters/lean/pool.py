@@ -167,6 +167,8 @@ class PantographSession:
     """One persistent REPL process; JSON-lines request/response (protocol v2)."""
 
     def __init__(self, command: list[str], start_timeout_s: float = 30.0) -> None:
+        env = dict(os.environ)
+        env["ELAN_TOOLCHAIN"] = TOOLCHAIN_ID
         self._proc = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -174,15 +176,34 @@ class PantographSession:
             stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
+            env=env,
         )
         self._command = list(command)
         self._closed = False
         self._state_id: int | None = None
         self._theorem: str | None = None
         self._lines: queue.Queue[tuple[str, str]] = queue.Queue()
+        self._stderr_lines: list[str] = []
         self._reader = threading.Thread(target=self._read_stdout, daemon=True)
+        self._stderr_reader = threading.Thread(target=self._read_stderr, daemon=True)
         self._reader.start()
-        self._setup(start_timeout_s=start_timeout_s)
+        self._stderr_reader.start()
+        try:
+            self._setup(start_timeout_s=start_timeout_s)
+        except Exception:
+            self._terminate()
+            raise
+
+    def _read_stderr(self) -> None:
+        stderr = self._proc.stderr
+        if stderr is None:
+            return
+        try:
+            for line in stderr:
+                if len(self._stderr_lines) < 200:
+                    self._stderr_lines.append(line)
+        except ValueError:
+            pass
 
     def _read_stdout(self) -> None:
         stdout = self._proc.stdout
@@ -230,7 +251,8 @@ class PantographSession:
             raise PantographTimeout(f"pantograph REPL timed out after {timeout_s}s") from e
         if kind == "eof":
             self._closed = True
-            stderr = self._proc.stderr.read() if self._proc.stderr else ""
+            self._stderr_reader.join(timeout=0.2)
+            stderr = "".join(self._stderr_lines)
             raise RuntimeError(f"pantograph REPL died: {stderr[:500]}")
         return payload
 
@@ -308,7 +330,7 @@ class PantographSession:
 
         try:
             self.start_proof(theorem, timeout_s=remaining())
-        except ValueError as e:
+        except (ValueError, RuntimeError) as e:
             return verdict("failed", str(e))
         except PantographTimeout as e:
             return verdict("timeout", str(e))
@@ -317,6 +339,8 @@ class PantographSession:
             response = self._tactic_response(body, timeout_s=remaining())
         except PantographTimeout as e:
             return verdict("timeout", str(e))
+        except RuntimeError as e:
+            return verdict("failed", str(e))
         if "error" in response or "nextStateId" not in response:
             messages = json.dumps(response.get("messages", response), sort_keys=True, default=str)
             return verdict("failed", messages)
@@ -415,18 +439,21 @@ class LeanSessionPool:
             raise ValueError("pool size must be >= 1")
         self._command = session_command(resolved)
         self._sessions: list[PantographSession] = []
+        self._lock = threading.Lock()
         self.size = size
 
     def _acquire(self) -> PantographSession:
-        if self._sessions:
-            return self._sessions.pop()
+        with self._lock:
+            if self._sessions:
+                return self._sessions.pop()
         return PantographSession(self._command)
 
     def _release(self, session: PantographSession) -> None:
-        if not session._closed and len(self._sessions) < self.size:
-            self._sessions.append(session)
-        else:
-            session.close()
+        with self._lock:
+            if not session._closed and len(self._sessions) < self.size:
+                self._sessions.append(session)
+                return
+        session.close()
 
     def submit(
         self, theorem: str, proof: str | None = None, timeout_s: float | None = None
@@ -455,9 +482,11 @@ class LeanSessionPool:
             self._release(session)
 
     def close(self) -> None:
-        for session in self._sessions:
+        with self._lock:
+            sessions = list(self._sessions)
+            self._sessions.clear()
+        for session in sessions:
             session.close()
-        self._sessions.clear()
 
     def __enter__(self) -> LeanSessionPool:
         return self
