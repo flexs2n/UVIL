@@ -67,6 +67,7 @@ class _Reconstructor:
 
         self._z3 = z3
         self.divergences: list[str] = []
+        self.var_sorts: dict[str, str] = {}
         self._kind_to_op: dict[int, str] = {
             z3.Z3_OP_AND: "and",
             z3.Z3_OP_OR: "or",
@@ -97,11 +98,8 @@ class _Reconstructor:
         """z3 Sort -> SMT-LIB sort string (the Term convention)."""
         z3 = self._z3
         k = sort.kind()
-        if k == z3.Z3_ARRAY_SORT:
-            domain = " ".join(self.sort_str(sort.domain(i)) for i in range(sort.dimensions()))
-            return f"(Array {domain} {self.sort_str(sort.range())})"
-        if k == z3.Z3_SEQ_SORT:
-            return f"(Seq {self.sort_str(sort.basis())})"
+        if k == z3.Z3_ARRAY_SORT or k == z3.Z3_SEQ_SORT or k == z3.Z3_BV_SORT:
+            return str(sort.sexpr())
         return str(sort)
 
     def diverge(self, message: str) -> None:
@@ -125,7 +123,9 @@ class _Reconstructor:
             den = int(e.denominator().as_string())
             return Term(op="const", args=[num / den])
         if kind == z3.Z3_OP_UNINTERPRETED and e.num_args() == 0:
-            return Term(op="var", args=[e.decl().name()])
+            name = e.decl().name()
+            self.var_sorts[name] = self.sort_str(e.sort())
+            return Term(op="var", args=[name])
         op = self._kind_to_op.get(kind)
         if op is None:
             self.diverge(
@@ -155,6 +155,9 @@ class _Reconstructor:
             remaining -= len(frame)
         self.diverge(f"unresolvable de Bruijn index {index}; sexpr={e.sexpr()}")
         return Term(op="const", args=[f"!unbound:{index}"])
+
+
+SmtReconstructor = _Reconstructor
 
 
 def _canonical(term: Term) -> str:

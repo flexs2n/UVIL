@@ -2,7 +2,7 @@
 
 Commands: init | put | get | render | schema | check | check-lean | attest |
 record-translator | guarantees | check-esbmc | import-strata | import-verus |
-check-isabelle | bench | shadows | corpus verify | ledger append/verify/diff.
+import-smt2 | check-isabelle | bench | shadows | corpus verify | ledger append/verify/diff.
 """
 
 from __future__ import annotations

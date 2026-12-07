@@ -31,7 +31,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _TARGET_HELP = (
     "Inputs: .bpl (Boogie), .dfy (Dafny), .st (Strata), .rs (Verus), "
-    ".c (C subset), .json (obligation artifact), or uvil:obligation@... CAS IDs."
+    ".c (C subset), .smt2 (SMT-LIB2), .json (obligation artifact), "
+    "or uvil:obligation@... CAS IDs."
 )
 
 
@@ -68,7 +69,7 @@ def _load_json_obligation(path: Path) -> Obligation:
 
 
 def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
-    """Load I4 Obligations from source files (.bpl/.dfy/.st/.rs/.c), JSON, or CAS IDs."""
+    """Load I4 Obligations from source files (.bpl/.dfy/.st/.rs/.c/.smt2), JSON, or CAS IDs."""
     obligations: list[Obligation] = []
     store: ContentStore | None = None
 
@@ -126,6 +127,10 @@ def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
             from ..adapters.verus.importer import import_verus
 
             imported = import_verus(path.read_text(encoding="utf-8"), filename=path.name)
+        elif ext == ".smt2":
+            from ..adapters.smt.import_smt2 import import_smt2
+
+            imported = import_smt2(path.read_text(encoding="utf-8"), filename=path.name)
         elif ext == ".c":
             from ..adapters.esbmc.import_c import import_c
 
@@ -141,7 +146,7 @@ def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
         else:
             err.print(
                 f"[red]error[/red] unsupported input format {path.suffix!r} for {path} "
-                "(expected .bpl, .dfy, .st, .rs, .c, .json, or uvil:obligation@...)"
+                "(expected .bpl, .dfy, .st, .rs, .c, .smt2, .json, or uvil:obligation@...)"
             )
             raise typer.Exit(code=1)
 

@@ -179,6 +179,43 @@ def import_verus_cmd(
         raise typer.Exit(code=1)
 
 
+@app.command("import-smt2")
+def import_smt2_cmd(
+    files: list[Path] = typer.Argument(
+        ..., exists=True, readable=True, help="SMT-LIB v2 query files (.smt2)."
+    ),
+    out: Path | None = typer.Option(None, "--out", help="Write artifact JSONs here."),
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+) -> None:
+    """SMT-LIB v2 queries -> I2/I3/I4 artifacts (direct interchange ingestion)."""
+    from ..adapters.smt.import_smt2 import import_smt2
+
+    store = ContentStore(_store_dir(state)) if out is None else None
+    counter = 0
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        counter = sum(1 for _ in out.iterdir())
+    any_procedure = False
+    for file in files:
+        result = import_smt2(file.read_text(encoding="utf-8"), filename=file.name)
+        for d in result.diagnostics:
+            err.print(f"[red]I7 {d.kind} diagnostic[/red] {file}:{d.loc.line}: {d.native_message}")
+        if not result.procedures and result.diagnostics:
+            raise typer.Exit(code=1)
+        any_procedure = any_procedure or bool(result.procedures)
+        for proc in result.procedures.values():
+            counter = _emit_models(
+                (proc.program, proc.spec, *proc.obligations),
+                proc.name,
+                store,
+                out,
+                counter,
+            )
+    if not any_procedure:
+        err.print("[red]error[/red] no procedures imported")
+        raise typer.Exit(code=1)
+
+
 @corpus_app.command("verify")
 def corpus_verify(
     corpus_dir: Path = typer.Argument(
