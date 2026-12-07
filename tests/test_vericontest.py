@@ -153,3 +153,23 @@ def test_generated_harnesses_are_in_subset_and_deterministic() -> None:
     for name, spec in gen_vericontest_slice.HARNESSES.items():
         text = (GENERATED_DIR / f"{name}.rs").read_text(encoding="utf-8")
         assert text == gen_vericontest_slice._render_harness(name, spec), name
+
+
+def test_verus_ensures_honors_body_mutations() -> None:
+    from uvil.check.core import check
+
+    src = """verus! {
+fn bad(x: i32)
+    requires x == 0,
+    ensures x == 0,
+{
+    x = 5;
+}
+}
+"""
+    res = import_verus(src, "bad.rs")
+    assert res.ok
+    (proc,) = res.procedures.values()
+    assert len(proc.spec.contracts.ensures) == 1
+    checked = check(res.obligations)
+    assert [o.status for o in checked.obligations] == ["refuted"]

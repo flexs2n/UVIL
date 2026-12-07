@@ -233,6 +233,10 @@ class _ExprParser:
 
     def primary(self) -> Term:
         tok = self.next()
+        if tok.kind == "punct" and tok.value == "(":
+            inner = self.parse()
+            self.expect(")")
+            return inner
         if tok.kind == "int":
             return Term(op="const", args=[int(tok.value)])
         if tok.kind == "ident":
@@ -369,11 +373,12 @@ def _parse_body(
     parser: _ExprParser, sorts: dict[str, str]
 ) -> tuple[list[Term], list[Term], list[Term]]:
     """Straight-line body -> (assumption-free context, assertion goals,
-    ensures-like contracts). Assignments update the imported environment for
-    later statements (no weakest-precondition computation - the documented M1
-    discipline, recorded on the Program artifact)."""
+    ensures-like contracts). Assignments forward-propagate into later
+    assignments and assertions at each statement's program point."""
+    from ..boogie.lower import substitute
+
     goals: list[Term] = []
-    env: dict[str, Term | None] = {name: Term(op="var", args=[name]) for name in sorts}
+    env: dict[str, Term] = {name: Term(op="var", args=[name]) for name in sorts}
     while not parser.at_punct("}"):
         tok = parser.next()
         if tok.kind == "ident" and tok.value == "var":
@@ -387,8 +392,9 @@ def _parse_body(
                 )
             parser.expect(":")
             type_tok = parser.next()
-            _parse_type(type_tok)
+            sort = _parse_type(type_tok)
             parser.expect(";")
+            sorts[name_tok.value] = sort
             env.setdefault(name_tok.value, Term(op="var", args=[name_tok.value]))
         elif tok.kind == "ident" and tok.value == "return":
             parser.expect(";")
@@ -406,7 +412,7 @@ def _parse_body(
             term = parser.parse()
             parser.expect(")")
             parser.expect(";")
-            goals.append(term)
+            goals.append(substitute(term, env))
         elif tok.kind == "ident" and tok.value in ("while", "if", "call", "goto"):
             raise StrataImportError(
                 "parse",
@@ -419,7 +425,7 @@ def _parse_body(
             parser.expect(":=")
             rhs = parser.parse()
             parser.expect(";")
-            env[name] = rhs
+            env[name] = substitute(rhs, env)
         else:
             raise StrataImportError(
                 "parse",
@@ -428,10 +434,7 @@ def _parse_body(
                 tok.line_text,
             )
     parser.expect("}")
-    # substitute the environment into goals (forward assignment propagation)
-    from ..boogie.lower import substitute
-
-    return [], [substitute(g, {k: v for k, v in env.items() if v is not None}) for g in goals], []
+    return [], goals, []
 
 
 def import_strata(source: str, filename: str = "input.st") -> ImportResult:

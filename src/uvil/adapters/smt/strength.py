@@ -125,25 +125,38 @@ def check_spec_strength_semantic(
             raise SpecWeakeningError(f"{_WEAKENING_MESSAGE}: {rendered}{suffix}")
 
     # ensures/invariants: the lowered spec must imply every source clause.
-    missing_ensures: list[Term] = []
-    missing_invariants: list[Term] = []
-    dropped_notes: list[str] = []
-    probe_context = [
+    # Note: do NOT include source.contracts.invariants when probing invariants,
+    # or any dropped invariant trivially proves itself in its own premise.
+    ensures_context = [
         *source.contracts.requires,
         *source.contracts.invariants,
         *lowered.contracts.ensures,
         *lowered.contracts.invariants,
     ]
-    slots: tuple[tuple[str, list[Term], list[Term], list[Term]], ...] = (
-        ("ensures", source.contracts.ensures, lowered.contracts.ensures, missing_ensures),
+    invariants_context = [
+        *source.contracts.requires,
+        *lowered.contracts.invariants,
+    ]
+    missing_ensures: list[Term] = []
+    missing_invariants: list[Term] = []
+    dropped_notes: list[str] = []
+    slots: tuple[tuple[str, list[Term], list[Term], list[Term], list[Term]], ...] = (
+        (
+            "ensures",
+            source.contracts.ensures,
+            lowered.contracts.ensures,
+            ensures_context,
+            missing_ensures,
+        ),
         (
             "invariants",
             source.contracts.invariants,
             lowered.contracts.invariants,
+            invariants_context,
             missing_invariants,
         ),
     )
-    for _label, source_clauses, target_clauses, sink in slots:
+    for _label, source_clauses, target_clauses, probe_context, sink in slots:
         for clause in _missing_clauses(source_clauses, target_clauses):
             outcome, _verdict, detail = _run_probe(
                 engine, source, lowered, probe_context, clause, timeout_ms

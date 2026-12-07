@@ -580,3 +580,40 @@ int main(void) {
     (obl,) = res.obligations
     assert sorted(obl.sequent.var_sorts) == ["x_3"]
     assert to_smt(obl.sequent.goal) == "(distinct x_3 10)"
+
+
+def test_import_for_loop_with_non_unit_step_does_not_over_unroll() -> None:
+    from uvil.check.core import check
+
+    src = """
+int main(void) {
+  int s = 0;
+  for (int i = 0; i < 4; i += 2) {
+    s = s + 1;
+  }
+  assert(s == 2);
+  assert(0 == 1);
+  return 0;
+}
+"""
+    res = import_c(src, "step2.c")
+    assert res.ok
+    assert len(res.obligations) == 2
+    checked = check(res.obligations)
+    # First assert (s == 2) discharges; second (0 == 1) MUST refute, never discharge vacuously
+    assert [o.status for o in checked.obligations] == ["discharged", "refuted"]
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "for (int i = 0; i < 4; i += 0)",
+        "for (int i = 0; i < 4; i--)",
+        "for (int i = 4; i > 0; i++)",
+    ],
+)
+def test_import_diverging_for_loop_fails_loud(header: str) -> None:
+    src = f"int main(void) {{\n  {header} {{\n  }}\n  return 0;\n}}\n"
+    res = import_c(src, "diverge.c")
+    assert not res.ok
+    assert res.diagnostics[0].kind == "parse"

@@ -920,7 +920,7 @@ class _Interpreter:
                 clobber_tok.line_no,
                 clobber_tok.line_text,
             )
-        iterations = _iteration_count(start, rel, bound, tok)
+        iterations = _iteration_count(start, rel, bound, step, tok)
         cond_op = {"<": "lt", "<=": "le", ">": "gt", ">=": "ge"}[rel]
         for p in paths:
             if p.alive:
@@ -986,14 +986,38 @@ def _mentions_nondet(expr: Expr) -> bool:
             return False
 
 
-def _iteration_count(start: int, rel: str, bound: int, tok: Tok) -> int:
-    count = {
-        "<": bound - start,
-        "<=": bound - start + 1,
-        ">": start - bound,
-        ">=": start - bound + 1,
-    }[rel]
-    count = max(count, 0)
+def _iteration_count(start: int, rel: str, bound: int, step: int, tok: Tok) -> int:
+    if step == 0:
+        raise CParseError(
+            "for-step cannot be zero (non-terminating loop)",
+            tok.line_no,
+            tok.line_text,
+        )
+    if rel in ("<", "<="):
+        entered = start < bound if rel == "<" else start <= bound
+        if not entered:
+            return 0
+        if step < 0:
+            raise CParseError(
+                "for-step moves away from loop bound (non-terminating loop)",
+                tok.line_no,
+                tok.line_text,
+            )
+        diff = bound - start
+        count = (diff + step - 1) // step if rel == "<" else (diff // step) + 1
+    else:
+        entered = start > bound if rel == ">" else start >= bound
+        if not entered:
+            return 0
+        if step > 0:
+            raise CParseError(
+                "for-step moves away from loop bound (non-terminating loop)",
+                tok.line_no,
+                tok.line_text,
+            )
+        neg_step = -step
+        diff = start - bound
+        count = (diff + neg_step - 1) // neg_step if rel == ">" else (diff // neg_step) + 1
     if count > MAX_UNROLL:
         raise CParseError(
             f"bounded-for unroll budget is {MAX_UNROLL} iterations, got {count} "

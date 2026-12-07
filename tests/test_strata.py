@@ -281,3 +281,45 @@ def test_import_strata_out_dir(tmp_path, strata_stub, monkeypatch) -> None:
     assert any(".program." in n for n in written)
     assert any(".specification." in n for n in written)
     assert any(".obligation." in n for n in written)
+
+
+def test_strata_post_assert_assignment_does_not_backpropagate() -> None:
+    src = """program Core;
+
+procedure post_assign(x : int)
+spec {
+}
+{
+  x := 0;
+  assert [bad]: (x == 5);
+  x := 5;
+};
+"""
+    res = import_strata(src, "post_assign.st")
+    assert res.ok
+    checked = run_check(res.obligations)
+    assert [o.status for o in checked.obligations] == ["refuted"]
+
+
+def test_strata_sequential_self_assignments_accumulate() -> None:
+    src = """program Core;
+
+procedure inc_twice(x : int)
+spec {
+}
+{
+  var y : int;
+  var b : bool;
+  b := true;
+  y := x;
+  x := int.add(x, 1);
+  x := int.add(x, 1);
+  assert [ok]: ((x == int.add(y, 2)) && b);
+};
+"""
+    res = import_strata(src, "inc_twice.st")
+    assert res.ok
+    (obl,) = res.obligations
+    assert obl.sequent.var_sorts.get("b") in (None, "Bool")
+    checked = run_check([obl])
+    assert [o.status for o in checked.obligations] == ["discharged"]

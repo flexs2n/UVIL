@@ -395,12 +395,12 @@ def _parse_spec_clause(parser: _ExprParser, keyword: str) -> list[Term]:
     return clauses
 
 
-def _parse_body(parser: _ExprParser, sorts: dict[str, str]) -> list[Term]:
+def _parse_body(parser: _ExprParser, sorts: dict[str, str]) -> tuple[list[Term], dict[str, Term]]:
     """Straight-line body: `let x = e;` / `x = e;` / `assert(e);` - each
     assert is an obligation; lets/assignments forward-propagate into the
-    sequents (applied INCREMENTALLY at each statement, so shadowing and
-    statement order are honored exactly). Loops, `if`, `return`, and
-    anything else fail loud."""
+    sequents and postconditions (applied INCREMENTALLY at each statement, so
+    shadowing and statement order are honored exactly). Loops, `if`, `return`,
+    and anything else fail loud."""
     goals: list[Term] = []
     bindings: dict[str, Term] = {}
     parser.expect("{")
@@ -467,7 +467,7 @@ def _parse_body(parser: _ExprParser, sorts: dict[str, str]) -> list[Term]:
         sorts[name.value] = _expr_sort(bound, sorts)
         bindings[name.value] = bound
     parser.expect("}")
-    return goals
+    return goals, bindings
 
 
 def _expr_sort(expr: Term, sorts: dict[str, str]) -> str:
@@ -589,7 +589,7 @@ def _import_block(source: str, start: int, end: int, filename: str, result: Impo
                     nxt.line_text,
                 )
             break
-        goals = _parse_body(parser, sorts)
+        goals, bindings = _parse_body(parser, sorts)
         if not ensures and not goals:
             raise VerusImportError(
                 "semantic-mismatch",
@@ -597,8 +597,15 @@ def _import_block(source: str, start: int, end: int, filename: str, result: Impo
                 name.line_no,
                 name.line_text,
             )
+        ensures_goals = [_substitute(e, bindings) for e in ensures]
         result.procedures[name.value] = _lower_procedure(
-            name.value, filename, source, sorts, requires, ensures + goals
+            name.value,
+            filename,
+            source,
+            sorts,
+            requires,
+            ensures,
+            ensures_goals + goals,
         )
 
 
@@ -620,6 +627,7 @@ def _lower_procedure(
     source: str,
     sorts: dict[str, str],
     requires: list[Term],
+    ensures: list[Term],
     goals: list[Term],
 ) -> ProcedureImport:
     program = Program(
@@ -651,7 +659,7 @@ def _lower_procedure(
         theories=theories,
         semantics_model=VERUS_SUBSET_V1.model_id,
         subject=name,
-        contracts=Contracts(requires=requires, ensures=[]),
+        contracts=Contracts(requires=requires, ensures=ensures),
     )
     spec_aid = artifact_id(spec)
     program_aid = artifact_id(program)

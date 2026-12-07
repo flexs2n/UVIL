@@ -178,3 +178,24 @@ def test_timeout_probe_is_conservative_lossy() -> None:
     assert translation.residuals.dropped_fragments
     assert any("conservative" in note for note in translation.residuals.dropped_fragments)
     assert DEFAULT_PROBE_BUDGET_MS == 5000
+
+
+def test_dropped_invariant_is_detected_as_lossy() -> None:
+    # Dropping a source invariant without an implied replacement must NEVER
+    # report shadow-validated (source invariants cannot appear in their own premise).
+    source = _spec([], invariants=[t_ge(var("x"), const(0))])
+    lowered = _spec([], invariants=[])
+    translation = check_spec_strength(source, lowered)
+    assert translation.soundness_discipline == "lossy"
+    residuals = emit_residual_obligations(source, lowered)
+    assert len(residuals) == 1
+    assert residuals[0].sequent.goal == t_ge(var("x"), const(0))
+    assert translation.residuals.residual_obligations == [artifact_id(residuals[0])]
+
+
+def test_equivalent_invariant_is_preserved_without_requires_trick() -> None:
+    source = _spec([], invariants=[t_ge(var("x"), const(0))])
+    lowered = _spec([], invariants=[t_le(const(0), var("x"))])
+    translation = check_spec_strength(source, lowered)
+    assert translation.soundness_discipline == "shadow-validated"
+    assert translation.residuals.residual_obligations == []
