@@ -26,7 +26,7 @@ from ..artifacts import (
 )
 from ..artifacts.run import ToolDescriptor
 from ..artifacts.translation import Residuals
-from ..ledger import Attestation, Ledger
+from ..ledger import Attestation, Ledger, LedgerEntry
 from ..store import ContentStore
 
 _G1_DETAIL = "solver-verdict G1: no certificates attached (Alethe/LFSC upgrade path M5+)"
@@ -184,8 +184,10 @@ def check(
     return result
 
 
-def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str]:
-    """Store produced artifacts in the CAS; append a solver-verdict G1 entry."""
+def _record_with_entry(
+    result: CheckResult, store: ContentStore, ledger: Ledger
+) -> tuple[list[str], LedgerEntry]:
+    """Store produced artifacts in the CAS; append the ledger entry and return both."""
     if result.run is None:
         raise ValueError("record() requires a CheckResult with a run")
     run_aid = store.put_artifact(result.run)
@@ -200,7 +202,7 @@ def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str
             refs.append(store.put_artifact(translation))
     decided = any(v.status in ("discharged", "refuted") for v in result.run.verdicts)
     if decided:
-        ledger.append(
+        entry = ledger.append(
             refs,
             guarantee_class="G1",
             attestation=Attestation(
@@ -211,7 +213,7 @@ def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str
             ),
         )
     else:
-        ledger.append(
+        entry = ledger.append(
             refs,
             guarantee_class="G0",
             attestation=Attestation(
@@ -221,4 +223,10 @@ def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str
                 detail=_G0_DETAIL,
             ),
         )
+    return refs, entry
+
+
+def record(result: CheckResult, store: ContentStore, ledger: Ledger) -> list[str]:
+    """Store produced artifacts in the CAS; append a solver-verdict G1 entry."""
+    refs, _entry = _record_with_entry(result, store, ledger)
     return refs

@@ -115,14 +115,51 @@ class VerdictCache:
         entry = self._load().get(cache_key(identity, backend, tool_version, discipline))
         if entry is None:
             return None
+        status = entry.get("status")
+        if status != "discharged":
+            raise ValueError(
+                f"corrupted verdict cache entry in {self.path}: expected status "
+                f"'discharged', got {status!r}"
+            )
         return CacheEntry(
-            status=str(entry["status"]),
+            status=str(status),
             obligation_ref=str(entry["obligation_ref"]),
             run_ref=str(entry["run_ref"]),
             ledger_seq=cast(int, entry["ledger_seq"]),
             ts=str(entry["ts"]),
             identity=str(entry["identity"]),
         )
+
+    def put_many(self, items: list[dict[str, object]]) -> None:
+        """Record a batch of discharged verdicts under one lock + single atomic flush."""
+        if not items:
+            return
+        for item in items:
+            if item.get("status") != "discharged":
+                raise ValueError(
+                    f"only discharged verdicts are cacheable, got {item.get('status')!r} "
+                    f"(obligation {item.get('obligation_ref')})"
+                )
+        with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
+            self._data = None
+            entries = self._load()
+            now = datetime.now(UTC).isoformat()
+            for item in items:
+                key = cache_key(
+                    str(item["identity"]),
+                    str(item["backend"]),
+                    str(item["tool_version"]),
+                    str(item.get("discipline", "none")),
+                )
+                entries[key] = {
+                    "status": "discharged",
+                    "obligation_ref": item["obligation_ref"],
+                    "run_ref": item["run_ref"],
+                    "ledger_seq": item["ledger_seq"],
+                    "ts": now,
+                    "identity": item["identity"],
+                }
+            self._flush(entries)
 
     def put(
         self,
@@ -137,23 +174,20 @@ class VerdictCache:
         discipline: str = "none",
     ) -> None:
         """Record a verdict. Only `discharged` is cacheable (fail loud)."""
-        if status != "discharged":
-            raise ValueError(
-                f"only discharged verdicts are cacheable, got {status!r} "
-                f"(obligation {obligation_ref})"
-            )
-        with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
-            self._data = None
-            entries = self._load()
-            entries[cache_key(identity, backend, tool_version, discipline)] = {
-                "status": status,
-                "obligation_ref": obligation_ref,
-                "run_ref": run_ref,
-                "ledger_seq": ledger_seq,
-                "ts": datetime.now(UTC).isoformat(),
-                "identity": identity,
-            }
-            self._flush(entries)
+        self.put_many(
+            [
+                {
+                    "identity": identity,
+                    "backend": backend,
+                    "tool_version": tool_version,
+                    "obligation_ref": obligation_ref,
+                    "run_ref": run_ref,
+                    "ledger_seq": ledger_seq,
+                    "status": status,
+                    "discipline": discipline,
+                }
+            ]
+        )
 
     def known_identities(self, incremental_since: int | None = None) -> set[str]:
         """Identities currently in the cache.

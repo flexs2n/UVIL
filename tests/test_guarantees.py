@@ -590,3 +590,42 @@ def test_live_cli_record_translator(tmp_path: Path) -> None:
     assert entry.attestation.kernel_hash == translator_kernel_hash(
         core_lean_path().read_text(encoding="utf-8")
     )
+
+
+def test_classify_state_rejects_tampered_ledger(tmp_path) -> None:
+    store = ContentStore(tmp_path / "store")
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    obl = _obl()
+    _full_chain(store, ledger, obl, core_lean_path().read_text(encoding="utf-8"))
+    lines = ledger.path.read_text(encoding="utf-8").splitlines()
+    tampered = json.loads(lines[0])
+    tampered["guarantee_class"] = "G4"
+    lines[0] = json.dumps(tampered)
+    ledger.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="tampered"):
+        classify_state(store, ledger)
+
+
+def test_classify_state_ignores_g0_or_non_lean_proof_entries(tmp_path) -> None:
+    store = ContentStore(tmp_path / "store")
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    obl = _obl()
+    _smt_arm(store, ledger, obl)
+    proof = Proof(
+        obligation_ref=artifact_id(obl),
+        backend=BackendDescriptor(
+            name="lean4", version=LEAN_VERSION, kernel_hash="sha256:" + "ab" * 32
+        ),
+        payload=ProofPayload(format="lean-proof-term", inline="theorem t : True := trivial"),
+        checker=Checker(entry="uvil-check lean4", independent=True, version=LEAN_VERSION),
+    )
+    _record_all(
+        store,
+        ledger,
+        [obl, proof, _i9(obl, "lean4-statement", "kernel-checked")],
+        guarantee_class="G0",
+        tool="unknown",
+    )
+    (entry,) = classify_state(store, ledger).entries
+    assert entry.cls == "G1"
+    assert not entry.lean_attested

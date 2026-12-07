@@ -39,7 +39,7 @@ from ..artifacts import Run, Translation, Verdict, artifact_id, sha256_hex
 from ..artifacts.obligation import Obligation
 from ..artifacts.run import ToolDescriptor
 from ..artifacts.translation import Residuals
-from ..check.core import CheckResult, SmtBackend, check, record
+from ..check.core import CheckResult, SmtBackend, _record_with_entry, check
 from ..ledger import Ledger
 from ..store import ContentStore, merkle_root
 from ..store.identity import obligation_identity_for
@@ -170,9 +170,10 @@ def check_incremental(
 
     # Record exactly as a plain check would (reused obligations land in the
     # I8 run + CAS + the G1 entry), then cache newly discharged misses.
-    record(result, store, ledger)
-    seq = ledger.entries()[-1].seq
+    _refs, ledger_entry = _record_with_entry(result, store, ledger)
+    seq = ledger_entry.seq
     run_ref = artifact_id(run)
+    cache_items: list[dict[str, object]] = []
     for _obl, ref, ident, hit in zip(
         obligations, refs_in_order, identities_in_order, is_hit, strict=True
     ):
@@ -183,16 +184,19 @@ def check_incremental(
             None,
         )
         if fresh_verdict is not None and fresh_verdict.status == "discharged":
-            cache.put(
-                ident,
-                backend,
-                engine.version,
-                obligation_ref=ref,
-                run_ref=run_ref,
-                ledger_seq=seq,
-                status="discharged",
-                discipline=discipline,
+            cache_items.append(
+                {
+                    "identity": ident,
+                    "backend": backend,
+                    "tool_version": engine.version,
+                    "obligation_ref": ref,
+                    "run_ref": run_ref,
+                    "ledger_seq": seq,
+                    "status": "discharged",
+                    "discipline": discipline,
+                }
             )
+    cache.put_many(cache_items)
 
     return IncrementalResult(
         result=result,

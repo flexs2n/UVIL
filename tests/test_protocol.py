@@ -291,3 +291,25 @@ def test_cli_check_incremental_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert "(cached)" not in result.output
     cache_after = (tmp_path / ".uvil" / "verdict-cache.json").read_text(encoding="utf-8")
     assert json.loads(cache_before) == json.loads(cache_after)
+
+
+def test_cache_get_rejects_corrupted_non_discharged_status(tmp_path: Path) -> None:
+    from uvil.protocol.cache import cache_key
+
+    cache_path = tmp_path / "verdict-cache.json"
+    cache = VerdictCache(cache_path)
+    cache.put(
+        "ident",
+        "z3",
+        "5.1.0",
+        obligation_ref="o",
+        run_ref="r",
+        ledger_seq=1,
+        status="discharged",
+    )
+    raw = json.loads(cache_path.read_text(encoding="utf-8"))
+    k = cache_key("ident", "z3", "5.1.0")
+    raw["entries"][k]["status"] = "refuted"
+    cache_path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="corrupted verdict cache"):
+        VerdictCache(cache_path).get("ident", "z3", "5.1.0")

@@ -207,7 +207,10 @@ def _collect(store: ContentStore, ledger: Ledger) -> _Evidence:
                         )
             elif isinstance(model, Proof):
                 if (
-                    model.backend.name == "lean4"
+                    entry.guarantee_class != "G0"
+                    and (entry.attestation is None or entry.attestation.tool == "lean4")
+                    and model.checker.independent
+                    and model.backend.name == "lean4"
                     and model.backend.version == PINNED_LEAN
                     and model.backend.kernel_hash
                 ):
@@ -215,8 +218,10 @@ def _collect(store: ContentStore, ledger: Ledger) -> _Evidence:
             elif isinstance(model, Translation):
                 if model.target_kind == CORE_TARGET_KIND:
                     if (
-                        model.soundness_discipline == "kernel-checked"
+                        entry.guarantee_class != "G0"
+                        and model.soundness_discipline == "kernel-checked"
                         and entry.attestation is not None
+                        and entry.attestation.tool == "lean4"
                         and entry.attestation.kernel_hash is not None
                     ):
                         ev.d1_digests.add(entry.attestation.kernel_hash)
@@ -381,6 +386,9 @@ def classify_state(
     canonical artifact refs by the CLI) - classification itself always covers
     the whole ledger. `core_path` overrides the Core.lean location (tests).
     """
+    defects = ledger.verify()
+    if defects:
+        raise ValueError("refusing to classify tampered/corrupted ledger: " + "; ".join(defects))
     ev = _collect(store, ledger)
     core_text = core_lean_path(core_path).read_text(encoding="utf-8")
     d1_live = translator_kernel_hash(core_text) in ev.d1_digests
