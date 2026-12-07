@@ -113,3 +113,103 @@ def test_ledger_verify_fails_on_tamper(workspace: Path) -> None:
     ledger_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
     result = runner.invoke(app, ["ledger", "verify"])
     assert result.exit_code == 1
+
+
+def test_check_accepts_cas_id_and_json_artifact(workspace: Path) -> None:
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    env_path, aid = write_artifact(workspace)
+    assert runner.invoke(app, ["put", str(env_path)]).exit_code == 0
+
+    res_aid = runner.invoke(app, ["check", aid])
+    assert res_aid.exit_code == 0, res_aid.output
+    assert "ledger G1 appended (discharged=1)" in res_aid.output
+
+    res_env = runner.invoke(app, ["check", str(env_path)])
+    assert res_env.exit_code == 0, res_env.output
+    assert "ledger G1 appended (discharged=1)" in res_env.output
+
+    raw_path = workspace / "raw_obl.json"
+    raw_path.write_text(canonical_bytes(make_obligation()).decode("utf-8"), encoding="utf-8")
+    res_raw = runner.invoke(app, ["check", str(raw_path)])
+    assert res_raw.exit_code == 0, res_raw.output
+    assert "ledger G1 appended (discharged=1)" in res_raw.output
+
+
+def test_check_accepts_strata_verus_and_c_sources(workspace: Path) -> None:
+    st_file = workspace / "sample.st"
+    st_file.write_text(
+        "program Core;\n"
+        "procedure p(x : int)\n"
+        "spec {\n"
+        "  requires (int.ge(x, 0));\n"
+        "}\n"
+        "{\n"
+        "  var y : int;\n"
+        "  y := int.add(x, 1);\n"
+        "  assert [pos]: (int.gt(y, 0));\n"
+        "};\n",
+        encoding="utf-8",
+    )
+    rs_file = workspace / "sample.rs"
+    rs_file.write_text(
+        "verus! {\nfn step(x: i32)\n    requires x >= 0,\n    ensures x + 1 > 0,\n{\n}\n}\n",
+        encoding="utf-8",
+    )
+    c_file = workspace / "sample.c"
+    c_file.write_text(
+        "int main(void) {\n"
+        "    int x = __VERIFIER_nondet_int();\n"
+        "    if (x >= 0) {\n"
+        "        assert(x + 1 > 0);\n"
+        "    }\n"
+        "    return 0;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    res = runner.invoke(app, ["check", str(st_file), str(rs_file), str(c_file)])
+    assert res.exit_code == 0, res.output
+    assert "discharged=3" in res.output
+    assert "ledger G1 appended" in res.output
+
+
+def test_check_lean_and_isabelle_accept_json_and_cas_id(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    env_path, aid = write_artifact(workspace)
+    assert runner.invoke(app, ["put", str(env_path)]).exit_code == 0
+
+    res_lean = runner.invoke(app, ["check-lean", aid])
+    assert res_lean.exit_code == 0, res_lean.output
+
+    # Point UVIL_ISABELLE away so check-isabelle exercises _load_obligations without a build.
+    monkeypatch.setenv("UVIL_ISABELLE", str(workspace / "nonexistent_isabelle"))
+    res_isa = runner.invoke(app, ["check-isabelle", str(env_path)])
+    assert res_isa.exit_code == 0, res_isa.output
+    assert "skip" in res_isa.output or "HOL-attested" in res_isa.output
+
+
+def test_check_rejects_invalid_and_missing_targets(workspace: Path) -> None:
+    assert runner.invoke(app, ["init"]).exit_code == 0
+
+    missing = runner.invoke(app, ["check", str(workspace / "missing.bpl")])
+    assert missing.exit_code == 1
+    assert "input not found" in missing.output
+
+    bad_ext = workspace / "notes.txt"
+    bad_ext.write_text("hello", encoding="utf-8")
+    res_ext = runner.invoke(app, ["check", str(bad_ext)])
+    assert res_ext.exit_code == 1
+    assert "unsupported input format" in res_ext.output
+
+    bad_json = workspace / "bad.json"
+    bad_json.write_text('{"uvil_type": "program", "artifact": {}}', encoding="utf-8")
+    res_json = runner.invoke(app, ["check", str(bad_json)])
+    assert res_json.exit_code == 1
+    assert "invalid obligation" in res_json.output
+
+    bad_st = workspace / "bad.st"
+    bad_st.write_text("program UnknownDialect;\n", encoding="utf-8")
+    res_st = runner.invoke(app, ["check", str(bad_st)])
+    assert res_st.exit_code == 1

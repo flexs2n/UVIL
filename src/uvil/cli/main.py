@@ -17,7 +17,7 @@ from rich.console import Console
 from rich.table import Table
 
 from ..adapters.boogie.lower import ImportResult, import_module
-from ..artifacts import artifact_id, parse_artifact
+from ..artifacts import Obligation, artifact_id, parse_artifact
 from ..ledger import GUARANTEE_CLASSES, Attestation, Ledger
 from ..schemas import build_schema
 from ..store import ContentStore, merkle_root
@@ -38,6 +38,126 @@ def _store_dir(state: Path) -> Path:
 
 def _load_ledger(state: Path) -> Ledger:
     return Ledger(state / "ledger.jsonl")
+
+
+_TARGET_HELP = (
+    "Inputs: .bpl (Boogie), .dfy (Dafny), .st (Strata), .rs (Verus), "
+    ".c (C subset), .json (obligation artifact), or uvil:obligation@... CAS IDs."
+)
+
+
+def _load_json_obligation(path: Path) -> Obligation:
+    """Load an I4 Obligation from a JSON envelope or raw obligation artifact file."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        err.print(f"[red]parse error[/red] {path}: {e}")
+        raise typer.Exit(code=1) from e
+    try:
+        if isinstance(data, dict) and "artifact" in data:
+            model = parse_artifact(data, expected_type="obligation")
+        elif isinstance(data, dict):
+            uvil_type = data.get("uvil_type")
+            if uvil_type is not None and uvil_type != "obligation":
+                raise ValueError(f"expected artifact type 'obligation', got {uvil_type!r}")
+            model = Obligation.model_validate(data)
+        else:
+            raise ValueError("JSON root must be an artifact object")
+    except Exception as e:
+        err.print(f"[red]invalid obligation[/red] {path}: {e}")
+        raise typer.Exit(code=1) from e
+    assert isinstance(model, Obligation)
+    return model
+
+
+def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
+    """Load I4 Obligations from source files (.bpl/.dfy/.st/.rs/.c), JSON, or CAS IDs."""
+    obligations: list[Obligation] = []
+    store: ContentStore | None = None
+
+    for target in targets:
+        if target.startswith("uvil:"):
+            if store is None:
+                store = ContentStore(_store_dir(state))
+            try:
+                model = store.get_artifact(target)
+            except Exception as e:
+                err.print(f"[red]error[/red] {target}: {e}")
+                raise typer.Exit(code=1) from e
+            if not isinstance(model, Obligation):
+                err.print(
+                    f"[red]error[/red] {target}: expected obligation artifact, "
+                    f"got {model.uvil_type!r}"
+                )
+                raise typer.Exit(code=1)
+            obligations.append(model)
+            continue
+
+        path = Path(target)
+        if not path.exists() or not path.is_file():
+            err.print(f"[red]error[/red] input not found: {target}")
+            raise typer.Exit(code=1)
+
+        ext = path.suffix.lower()
+        if ext == ".json":
+            obligations.append(_load_json_obligation(path))
+            continue
+
+        if ext == ".dfy":
+            from ..adapters.boogie.dafny import (
+                DafnyFrontend,
+                DafnyNotInstalled,
+                DafnyTranslateError,
+                DafnyVersionMismatch,
+                subset_slice,
+            )
+
+            try:
+                boogie = DafnyFrontend().translate(path)
+            except (DafnyNotInstalled, DafnyVersionMismatch, DafnyTranslateError) as e:
+                err.print(f"[red]error[/red] {path}: {e}")
+                raise typer.Exit(code=1) from e
+            sliced, _dropped = subset_slice(boogie)
+            imported: ImportResult = import_module(sliced, filename=path.name)
+        elif ext == ".bpl":
+            imported = import_module(path.read_text(encoding="utf-8"), filename=path.name)
+        elif ext == ".st":
+            from ..adapters.strata.importer import import_strata
+
+            imported = import_strata(path.read_text(encoding="utf-8"), filename=path.name)
+        elif ext == ".rs":
+            from ..adapters.verus.importer import import_verus
+
+            imported = import_verus(path.read_text(encoding="utf-8"), filename=path.name)
+        elif ext == ".c":
+            from ..adapters.esbmc.import_c import import_c
+
+            c_imported = import_c(path.read_text(encoding="utf-8"), filename=path.name)
+            for d in c_imported.diagnostics:
+                err.print(
+                    f"[red]I7 {d.kind} diagnostic[/red] {path}:{d.loc.line}: {d.native_message}"
+                )
+            if not c_imported.ok:
+                raise typer.Exit(code=1)
+            obligations.extend(c_imported.obligations)
+            continue
+        else:
+            err.print(
+                f"[red]error[/red] unsupported input format {path.suffix!r} for {path} "
+                "(expected .bpl, .dfy, .st, .rs, .c, .json, or uvil:obligation@...)"
+            )
+            raise typer.Exit(code=1)
+
+        for d in imported.diagnostics:
+            err.print(f"[red]I7 {d.kind} diagnostic[/red] {path}:{d.loc.line}: {d.native_message}")
+        if not imported.ok:
+            raise typer.Exit(code=1)
+        obligations.extend(imported.obligations)
+
+    if not obligations:
+        err.print("[red]error[/red] no obligations found in input")
+        raise typer.Exit(code=1)
+    return obligations
 
 
 @app.command()
@@ -254,9 +374,7 @@ def _emit_import(result: ImportResult, out: Path | None, state: Path) -> None:
 
 @app.command()
 def check(
-    files: list[Path] = typer.Argument(
-        ..., exists=True, readable=True, help="Boogie files (.bpl)."
-    ),
+    targets: list[str] = typer.Argument(..., help=_TARGET_HELP),
     backend: str = typer.Option("z3", "--backend", help="SMT backend: z3 or cvc5."),
     timeout_s: float | None = typer.Option(None, "--timeout-s", help="Per-obligation budget."),
     discipline: str = typer.Option(
@@ -274,20 +392,8 @@ def check(
     ),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
-    """Boogie input -> obligations -> SMT check -> verdict table + ledger G1."""
-    from ..adapters.boogie.lower import import_module as boogie_import
-
-    obligations = []
-    for file in files:
-        imported = boogie_import(file.read_text(encoding="utf-8"), filename=file.name)
-        for d in imported.diagnostics:
-            err.print(f"[red]I7 parse diagnostic[/red] {file}:{d.loc.line}: {d.native_message}")
-        if not imported.ok:
-            raise typer.Exit(code=1)
-        obligations.extend(imported.obligations)
-    if not obligations:
-        err.print("[red]error[/red] no obligations found in input")
-        raise typer.Exit(code=1)
+    """Source/obligation input -> SMT check -> verdict table + ledger G1."""
+    obligations = _load_obligations(targets, state)
 
     from ..check.core import check as run_check
     from ..check.core import record
@@ -350,9 +456,7 @@ def check(
 
 @app.command("check-lean")
 def check_lean_cmd(
-    files: list[Path] = typer.Argument(
-        ..., exists=True, readable=True, help="Boogie files (.bpl)."
-    ),
+    targets: list[str] = typer.Argument(..., help=_TARGET_HELP),
     timeout_s: float | None = typer.Option(None, "--timeout-s", help="Per-compile budget."),
     beq: bool = typer.Option(
         False,
@@ -367,7 +471,7 @@ def check_lean_cmd(
     ),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
-    """Boogie input -> obligations -> Lean twin -> pinned-kernel attestation.
+    """Source/obligation input -> Lean twin -> pinned-kernel attestation.
 
     Attested obligations become I5 proofs + ledger G1/G2 (kernel attestation,
     offline-replayable via `uvil attest`; G2 with --beq statement-faithfulness
@@ -376,21 +480,10 @@ def check_lean_cmd(
     elan is not installed; falls back to plain batched compiles when the warm
     pool is not configured.
     """
-    from ..adapters.boogie.lower import import_module as boogie_import
     from ..adapters.lean.backend import PINNED_LEAN, LeanNotInstalled, LeanVersionMismatch
     from ..adapters.lean.pool import PantographNotInstalled
 
-    obligations = []
-    for file in files:
-        imported = boogie_import(file.read_text(encoding="utf-8"), filename=file.name)
-        for d in imported.diagnostics:
-            err.print(f"[red]I7 parse diagnostic[/red] {file}:{d.loc.line}: {d.native_message}")
-        if not imported.ok:
-            raise typer.Exit(code=1)
-        obligations.extend(imported.obligations)
-    if not obligations:
-        err.print("[red]error[/red] no obligations found in input")
-        raise typer.Exit(code=1)
+    obligations = _load_obligations(targets, state)
 
     from ..check.lean import check_lean as run_lean_check
     from ..check.lean import record_lean
@@ -820,21 +913,18 @@ def import_verus_cmd(
 
 @app.command("check-isabelle")
 def check_isabelle_cmd(
-    files: list[Path] = typer.Argument(
-        ..., exists=True, readable=True, help="Boogie files (.bpl)."
-    ),
+    targets: list[str] = typer.Argument(..., help=_TARGET_HELP),
     timeout_s: float | None = typer.Option(None, "--timeout-s", help="Per-build budget."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
-    """Boogie input -> obligations -> Isabelle/HOL twin -> pinned-bundle attestation.
+    """Source/obligation input -> Isabelle/HOL twin -> pinned-bundle attestation.
 
-    The cross-language symmetric of `check-lean` (Boogie in, HOL twin out).
+    The cross-language symmetric of `check-lean` (input obligations in, HOL twin out).
     Attested obligations become I5 proofs + ledger G1 (kernel attestation,
     offline-replayable via the pinned bundle); out-of-boundary obligations
     stay open with an I7 + a measured lossy I9; a failed proof search is
     never a refutation. Skips cleanly (exit 0) when Isabelle is not installed.
     """
-    from ..adapters.boogie.lower import import_module as boogie_import
     from ..adapters.isabelle.backend import (
         PINNED_ISABELLE,
         IsabelleNotInstalled,
@@ -843,17 +933,7 @@ def check_isabelle_cmd(
     from ..check.isabelle import check_isabelle as run_isabelle_check
     from ..check.isabelle import record_isabelle
 
-    obligations = []
-    for file in files:
-        imported = boogie_import(file.read_text(encoding="utf-8"), filename=file.name)
-        for d in imported.diagnostics:
-            err.print(f"[red]I7 parse diagnostic[/red] {file}:{d.loc.line}: {d.native_message}")
-        if not imported.ok:
-            raise typer.Exit(code=1)
-        obligations.extend(imported.obligations)
-    if not obligations:
-        err.print("[red]error[/red] no obligations found in input")
-        raise typer.Exit(code=1)
+    obligations = _load_obligations(targets, state)
 
     try:
         result = run_isabelle_check(obligations, check_timeout_s=timeout_s)
