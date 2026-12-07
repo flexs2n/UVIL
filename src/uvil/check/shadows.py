@@ -32,15 +32,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-from ..adapters.smt.backends import SmtVerdict
-from ..adapters.smt.cex import UNVERIFIED_PREFIX
+from ..adapters._common import UNVERIFIED_PREFIX
+from ..adapters.smt.backends import SmtBackend, SmtVerdict
 from ..adapters.smt.encode import OpaqueTermError
 from ..artifacts import Counterexample, Diagnostic, Obligation, Specification, artifact_id
 from ..artifacts.counterexample import BackendWitness, SharedRender
 from ..artifacts.diagnostic import Loc
 from ..artifacts.obligation import CostBudget, Sequent
 from ..artifacts.terms import Term, t_not
-from .core import SmtBackend
 
 DEFAULT_SHADOW_BUDGET_MS = 2000
 SHADOW_BACKEND_TAG = "shadow-probe"

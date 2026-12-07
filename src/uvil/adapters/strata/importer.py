@@ -38,7 +38,7 @@ from ...artifacts.proof import BackendDescriptor, Checker, Proof, ProofPayload
 from ...artifacts.spec import Contracts
 from ...artifacts.terms import Term, term_vars
 from ...semmodels.registry import STRATA_CORE_V1
-from ..boogie.lower import ImportResult, ProcedureImport  # the common core shapes
+from .._common import ImportResult, ProcedureImport, substitute  # the common core shapes
 
 STRATA_TARGET_PROFILE = "uvil.strata-core@1"
 DEFAULT_SOLVER_MS = 2000
@@ -375,8 +375,6 @@ def _parse_body(
     """Straight-line body -> (assumption-free context, assertion goals,
     ensures-like contracts). Assignments forward-propagate into later
     assignments and assertions at each statement's program point."""
-    from ..boogie.lower import substitute
-
     goals: list[Term] = []
     env: dict[str, Term] = {name: Term(op="var", args=[name]) for name in sorts}
     while not parser.at_punct("}"):

@@ -10,43 +10,22 @@ journal tamper-evident. Appends are serialized via a cross-platform file lock.
 from __future__ import annotations
 
 import json
+import logging
 import os
-import sys
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..artifacts import sha256_hex
+from ..util.lock import file_lock
+
+logger = logging.getLogger(__name__)
 
 GUARANTEE_CLASSES = ("G0", "G1", "G2", "G3", "G4")
 
-
-@contextmanager
-def _file_lock(lock_path: Path) -> Iterator[None]:
-    """Best-effort advisory cross-process lock (Windows msvcrt / POSIX fcntl)."""
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+b") as lock_file:
-        if sys.platform == "win32":
-            import msvcrt
-
-            lock_file.seek(0)
-            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
-            try:
-                yield
-            finally:
-                lock_file.seek(0)
-                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+# Backwards-compatible alias for internal/legacy callers.
+_file_lock = file_lock
 
 
 class Attestation(BaseModel):
@@ -103,15 +82,18 @@ class Ledger:
     def entries(self) -> list[LedgerEntry]:
         if not self.path.exists():
             return []
-        out = []
-        for i, line in enumerate(self.path.read_text(encoding="utf-8").splitlines()):
-            if not line.strip():
-                continue
-            try:
-                out.append(LedgerEntry.model_validate(json.loads(line)))
-            except Exception as e:
-                raise ValueError(f"malformed ledger entry at line {i + 1}: {e}") from e
-        return out
+        with file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
+            if not self.path.exists():
+                return []
+            out = []
+            for i, line in enumerate(self.path.read_text(encoding="utf-8").splitlines()):
+                if not line.strip():
+                    continue
+                try:
+                    out.append(LedgerEntry.model_validate(json.loads(line)))
+                except Exception as e:
+                    raise ValueError(f"malformed ledger entry at line {i + 1}: {e}") from e
+            return out
 
     def _read_last_entry(self) -> LedgerEntry | None:
         if not self.path.exists():
@@ -159,7 +141,7 @@ class Ledger:
             )
         if not artifact_refs:
             raise ValueError("ledger entries must reference at least one artifact")
-        with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
+        with file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
             last = self._read_last_entry()
             prev_hash = last.entry_hash if last is not None else None
             seq = (last.seq + 1) if last is not None else 1
@@ -181,6 +163,12 @@ class Ledger:
                 f.write(entry.model_dump_json() + "\n")
                 f.flush()
                 os.fsync(f.fileno())
+            logger.debug(
+                "ledger append seq=%s class=%s refs=%d",
+                seq,
+                guarantee_class,
+                len(artifact_refs),
+            )
             return entry
 
     def verify(self, expected_head: str | None = None) -> list[str]:

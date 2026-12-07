@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import cast
 
 from ..artifacts import canonical_json_bytes, sha256_hex
-from ..ledger.journal import _file_lock
+from ..util.lock import file_lock
 
 # Bump when the cache value shape or the reuse semantics change: old indexes
 # stop matching (fail-safe re-solve) rather than being misread.
@@ -140,7 +140,7 @@ class VerdictCache:
                     f"only discharged verdicts are cacheable, got {item.get('status')!r} "
                     f"(obligation {item.get('obligation_ref')})"
                 )
-        with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
+        with file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
             self._data = None
             entries = self._load()
             now = datetime.now(UTC).isoformat()

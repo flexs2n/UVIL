@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
-from ..adapters.smt.backends import (
-    PINNED_Z3,
-    Cvc5Backend,
-    SmtVerdict,
-    Z3Backend,
-    verdict_status,
-)
+from ..adapters.smt.backends import SmtBackend, verdict_status
 from ..adapters.smt.cex import build_counterexample
-from ..adapters.smt.encode import OpaqueTermError, encode_assertions, encode_script
+from ..adapters.smt.encode import OpaqueTermError
 from ..adapters.smt.roundtrip import roundtrip_validate
 from ..artifacts import (
     Counterexample,
@@ -28,6 +23,17 @@ from ..artifacts.run import ToolDescriptor
 from ..artifacts.translation import Residuals
 from ..ledger import Attestation, Ledger, LedgerEntry
 from ..store import ContentStore
+
+logger = logging.getLogger(__name__)
+
+__all__ = [
+    "CheckResult",
+    "Discipline",
+    "SmtBackend",
+    "check",
+    "record",
+    "store_obligations_in_cas",
+]
 
 _G1_DETAIL = "solver-verdict G1: no certificates attached (Alethe/LFSC upgrade path M5+)"
 _G0_DETAIL = "solver run G0: no obligation decided (open/timeout only)"
@@ -62,28 +68,6 @@ def store_obligations_in_cas(
         if aid not in seen:
             seen.add(aid)
             refs.append(aid)
-
-
-class SmtBackend:
-    """Minimal common interface so `check` needs no per-backend branching."""
-
-    def __init__(self, backend: str) -> None:
-        if backend == "z3":
-            self._z3: Z3Backend | None = Z3Backend()
-            self._cvc5: Cvc5Backend | None = None
-            self.version = PINNED_Z3
-        elif backend == "cvc5":
-            self._z3 = None
-            self._cvc5 = Cvc5Backend()
-            self.version = self._cvc5.version()
-        else:
-            raise ValueError(f"unknown backend: {backend!r} (expected 'z3' or 'cvc5')")
-
-    def run(self, obl: Obligation, budget: int | None) -> SmtVerdict:
-        if self._z3 is not None:
-            return self._z3.run(encode_assertions(obl), solver_ms=budget)
-        assert self._cvc5 is not None
-        return self._cvc5.run(encode_script(obl), solver_ms=budget)
 
 
 def check(
@@ -180,6 +164,11 @@ def check(
         tool=ToolDescriptor(name=backend, version=engine.version, flags=[]),
         config={"backend": backend, "timeout_ms": timeout_ms, "discipline": discipline},
         verdicts=verdicts,
+    )
+    logger.debug(
+        "smt check completed backend=%s obligations=%d",
+        backend,
+        len(obligations),
     )
     return result
 

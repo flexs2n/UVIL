@@ -11,8 +11,7 @@ from __future__ import annotations
 from ...artifacts import Counterexample, Obligation
 from ...artifacts.counterexample import BackendWitness, SharedRender
 from ...artifacts.terms import Term
-
-UNVERIFIED_PREFIX = "[unverified human rendering]"
+from .._common import UNVERIFIED_PREFIX
 
 
 def _parse_sexpr(text: str) -> list[object]:

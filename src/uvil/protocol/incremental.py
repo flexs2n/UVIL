@@ -31,6 +31,7 @@ fresh ones (`record()` is unchanged).
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 from ..adapters.smt.encode import OpaqueTermError
@@ -44,6 +45,8 @@ from ..ledger import Ledger
 from ..store import ContentStore, merkle_root
 from ..store.identity import obligation_identity_for
 from .cache import VerdictCache
+
+logger = logging.getLogger(__name__)
 
 CACHE_FILENAME = "verdict-cache.json"
 
@@ -197,6 +200,12 @@ def check_incremental(
                 }
             )
     cache.put_many(cache_items)
+    logger.debug(
+        "check_incremental backend=%s reused=%d recomputed=%d",
+        backend,
+        len(reused_refs),
+        len(miss_refs),
+    )
 
     return IncrementalResult(
         result=result,

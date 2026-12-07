@@ -10,14 +10,13 @@ skipped.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 from ...artifacts import Obligation, Program, Specification, artifact_id
 from ...artifacts.diagnostic import Diagnostic, Loc
 from ...artifacts.obligation import CostBudget, Sequent
 from ...artifacts.spec import Contracts
 from ...artifacts.terms import Term, TermArg, term_vars  # term_vars re-exported for callers
 from ...semmodels.registry import WHY3_MEMORY_V1
+from .._common import ImportResult, ProcedureImport, substitute
 from .parser import (
     BOOGIE_TARGET_PROFILE,
     AssertStmt,
@@ -31,7 +30,7 @@ from .parser import (
     WhileStmt,
     parse_module_tolerant,
 )
-from .vcgen import substitute, wp_procedure
+from .vcgen import wp_procedure
 
 __all__ = ["ImportResult", "ProcedureImport", "import_module", "substitute", "term_vars"]
 
@@ -52,29 +51,6 @@ _SORT_SMT = {
     "array": "(Array Int Int)",
     "seq": "(Seq Int)",
 }
-
-
-@dataclass
-class ProcedureImport:
-    name: str
-    program: Program
-    spec: Specification
-    obligations: list[Obligation]
-
-
-@dataclass
-class ImportResult:
-    filename: str
-    procedures: dict[str, ProcedureImport] = field(default_factory=dict)
-    diagnostics: list[Diagnostic] = field(default_factory=list)
-
-    @property
-    def ok(self) -> bool:
-        return not self.diagnostics
-
-    @property
-    def obligations(self) -> list[Obligation]:
-        return [o for p in self.procedures.values() for o in p.obligations]
 
 
 def _parse_error_diagnostic(e: BoogieParseError, filename: str) -> Diagnostic:

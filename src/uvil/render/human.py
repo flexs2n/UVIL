@@ -12,7 +12,8 @@ Formats:
 
 from __future__ import annotations
 
-from ..adapters.smt.cex import UNVERIFIED_PREFIX, term_model_value
+from ..adapters._common import UNVERIFIED_PREFIX
+from ..adapters.smt.cex import term_model_value
 from ..artifacts import Counterexample, Diagnostic
 from ..artifacts.counterexample import TraceState
 from ..artifacts.terms import to_smt

@@ -34,12 +34,11 @@ import re
 
 from ...artifacts import Obligation, artifact_id
 from ...artifacts.terms import Term, term_vars, to_smt
-from ..boogie.lower import substitute
+from .._common import havoc_rename_map, pin_constants
 
 TARGET_KIND = "lean4-theorem"
 
 _VALID_LEAN_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
-_HAVOC_IDENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_']*)!(\d+)$")
 _LEAN_RESERVED = frozenset(
     {
         "in",
@@ -422,43 +421,6 @@ def _bounded_range_shape(
     return bounds, conclusion
 
 
-def _havoc_rename_map(names: list[str]) -> dict[str, str]:
-    """Injectively rename VCG havoc identifiers (`x!0` -> `x_havoc_0`) without
-    colliding with any existing variable in scope."""
-    used = set(names)
-    rename: dict[str, str] = {}
-    for name in names:
-        m = _HAVOC_IDENT.match(name)
-        if m is None:
-            continue
-        candidate = f"{m.group(1)}_havoc_{m.group(2)}"
-        while candidate in used:
-            candidate = f"{candidate}_"
-        used.add(candidate)
-        rename[name] = candidate
-    return rename
-
-
-def _pin_constants(obl: Obligation) -> tuple[list[Term], Term]:
-    """Constant-pin propagation: context equalities `var == K` (K an Int
-    literal) are substituted through the whole sequent (reuses
-    `lower.substitute`, which honors quantifier shadowing). This makes the
-    divmod corpus family (`requires b == K`) encode to `/ K` - the documented,
-    deterministic path to omega-provable div/mod."""
-    pins: dict[str, Term] = {}
-    for ctx in obl.sequent.context:
-        if ctx.op == "eq" and len(ctx.args) == 2:
-            for a, b in ((ctx.args[0], ctx.args[1]), (ctx.args[1], ctx.args[0])):
-                if not (isinstance(a, Term) and isinstance(b, Term)):
-                    continue
-                if a.op == "var" and a.args and isinstance(a.args[0], str) and _is_int_const(b):
-                    pins.setdefault(a.args[0], b)
-                    break
-    context = [substitute(c, pins) for c in obl.sequent.context]
-    goal = substitute(obl.sequent.goal, pins)
-    return context, goal
-
-
 def theorem_name(obl: Obligation) -> str:
     """Stable theorem name: `uvil_obl_` + 12-hex obligation-id hash prefix."""
     return "uvil_obl_" + artifact_id(obl).rsplit(":", 1)[-1][:12]
@@ -467,9 +429,9 @@ def theorem_name(obl: Obligation) -> str:
 def lean_statement(obl: Obligation) -> str:
     """The Lean statement text of an obligation (binders + sequent, no name
     and no proof) - the recorded claim the BEq probe checks for faithfulness."""
-    context, goal = _pin_constants(obl)
+    context, goal = pin_constants(obl)
     names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
-    rename = _havoc_rename_map(names)
+    rename = havoc_rename_map(names)
     encoder = _Encoder(dict(obl.sequent.var_sorts), rename=rename)
 
     hypothesis_props = [encoder.prop(c) for c in context]

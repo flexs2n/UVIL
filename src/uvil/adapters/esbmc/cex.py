@@ -20,10 +20,10 @@ from __future__ import annotations
 import json
 from pathlib import PurePath
 
-from ...adapters.smt.cex import UNVERIFIED_PREFIX
 from ...artifacts import Counterexample, Obligation
 from ...artifacts.base import artifact_id
 from ...artifacts.counterexample import BackendWitness, SharedRender, TraceState
+from .._common import UNVERIFIED_PREFIX
 
 ESBMC_TRACE_FORMAT = "esbmc-trace"
 

@@ -33,7 +33,7 @@ import re
 
 from ...artifacts import Obligation, artifact_id
 from ...artifacts.terms import Term, term_vars, to_smt
-from ..lean.encode import _havoc_rename_map, _pin_constants
+from .._common import havoc_rename_map, pin_constants
 
 TARGET_KIND = "isabelle-hol-theorem"
 
@@ -288,9 +288,9 @@ def hol_statement(obl: Obligation) -> tuple[str, str]:
     or `ite` are present (provisional pending the live discovery tests,
     ADR 0005).
     """
-    context, goal = _pin_constants(obl)
+    context, goal = pin_constants(obl)
     names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
-    rename = _havoc_rename_map(names)
+    rename = havoc_rename_map(names)
     encoder = _HolEncoder(dict(obl.sequent.var_sorts), rename=rename)
 
     hypothesis_props = [encoder.prop(c) for c in context]

@@ -45,7 +45,7 @@ from ...artifacts.obligation import CostBudget, Sequent
 from ...artifacts.spec import Contracts
 from ...artifacts.terms import Term, term_vars
 from ...semmodels.registry import VERUS_SUBSET_V1
-from ..boogie.lower import ImportResult, ProcedureImport  # the common core shapes
+from .._common import ImportResult, ProcedureImport  # the common core shapes
 
 VERUS_TARGET_PROFILE = "uvil.verus-subset@1"
 DEFAULT_SOLVER_MS = 2000

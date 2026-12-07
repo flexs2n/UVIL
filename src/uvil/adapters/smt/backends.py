@@ -13,9 +13,12 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from ...artifacts import ObligationStatus
+
+if TYPE_CHECKING:
+    from ...artifacts import Obligation
 
 CVC5_ENV_VAR = "UVIL_CVC5"
 
@@ -209,3 +212,27 @@ class Cvc5Backend:
     @staticmethod
     def _extract_model(lines: list[str]) -> str:
         return "\n".join(lines) if lines else "(model unavailable)"
+
+
+class SmtBackend:
+    """Minimal common interface so check/strength probes need no per-backend branching."""
+
+    def __init__(self, backend: str) -> None:
+        if backend == "z3":
+            self._z3: Z3Backend | None = Z3Backend()
+            self._cvc5: Cvc5Backend | None = None
+            self.version = PINNED_Z3
+        elif backend == "cvc5":
+            self._z3 = None
+            self._cvc5 = Cvc5Backend()
+            self.version = self._cvc5.version()
+        else:
+            raise ValueError(f"unknown backend: {backend!r} (expected 'z3' or 'cvc5')")
+
+    def run(self, obl: Obligation, budget: int | None) -> SmtVerdict:
+        from .encode import encode_assertions, encode_script
+
+        if self._z3 is not None:
+            return self._z3.run(encode_assertions(obl), solver_ms=budget)
+        assert self._cvc5 is not None
+        return self._cvc5.run(encode_script(obl), solver_ms=budget)

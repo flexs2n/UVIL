@@ -35,8 +35,7 @@ from typing import Literal
 from ...artifacts import Obligation, Specification, Translation, artifact_id
 from ...artifacts.obligation import CostBudget, Sequent
 from ...artifacts.terms import Term
-from ...check.core import SmtBackend
-from .backends import SmtVerdict
+from .backends import SmtBackend, SmtVerdict
 from .encode import OpaqueTermError
 from .r2 import (
     _WEAKENING_MESSAGE,
