@@ -191,3 +191,25 @@ def test_live_llm_agent_repairs_end_to_end(tmp_path: Path) -> None:
     agent = LLMRepairAgent()
     transcript = run_repair_loop(PROGRAM, agent, tmp_path)
     assert transcript["final"]["all_discharged"] is True
+
+
+def test_live_llm_agent_never_leaks_keys_across_providers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for var in ("UVIL_AGENT_BASE_URL", "UVIL_AGENT_KEY", "FIREWORKS_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("UVIL_AGENT_MODEL", "llama3.1:8b")
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "ollama")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-openai")
+    ollama_agent = LLMRepairAgent()
+    assert ollama_agent.key == ""
+
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "fireworks")
+    fw_agent = LLMRepairAgent()
+    assert fw_agent.key == ""
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("FIREWORKS_API_KEY", "fw-secret")
+    monkeypatch.setenv("UVIL_AGENT_PROVIDER", "openai")
+    openai_agent = LLMRepairAgent()
+    assert openai_agent.key == ""

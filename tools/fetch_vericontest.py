@@ -50,13 +50,26 @@ TOTAL_BENCHMARK_TASKS = 1007  # 690 leetcode + 256 codeforces + 61 extended (at 
 
 def _fetch_pinned() -> Path:
     tmp = Path(tempfile.mkdtemp(prefix="uvil-vericontest-"))
-    subprocess.run(["git", "init", "--quiet", str(tmp)], check=True)
-    subprocess.run(["git", "-C", str(tmp), "remote", "add", "origin", UPSTREAM_URL], check=True)
-    subprocess.run(
-        ["git", "-C", str(tmp), "fetch", "--quiet", "--depth", "1", "origin", UPSTREAM_COMMIT],
-        check=True,
-    )
-    subprocess.run(["git", "-C", str(tmp), "checkout", "--quiet", "FETCH_HEAD"], check=True)
+    try:
+        subprocess.run(["git", "init", "--quiet", str(tmp)], check=True, timeout=30)
+        subprocess.run(
+            ["git", "-C", str(tmp), "remote", "add", "origin", UPSTREAM_URL],
+            check=True,
+            timeout=30,
+        )
+        subprocess.run(
+            ["git", "-C", str(tmp), "fetch", "--quiet", "--depth", "1", "origin", UPSTREAM_COMMIT],
+            check=True,
+            timeout=120,
+        )
+        subprocess.run(
+            ["git", "-C", str(tmp), "checkout", "--quiet", "FETCH_HEAD"],
+            check=True,
+            timeout=60,
+        )
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     return tmp
 
 
@@ -109,7 +122,7 @@ def main() -> int:
         print(f"copied {len(tasks)} task dirs verbatim; wrote {PROVENANCE_PATH}")
         return 0
     finally:
-        shutil.rmtree(upstream.parent, ignore_errors=True)
+        shutil.rmtree(upstream, ignore_errors=True)
 
 
 if __name__ == "__main__":

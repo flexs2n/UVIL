@@ -40,7 +40,81 @@ BEQ_TARGET_KIND = "lean4-statement"
 
 _FORALL_PREFIX = re.compile(r"^∀\s*(?P<binders>(?:\([^()]+\)\s*)+),(?P<body>.*)$", re.DOTALL)
 _BINDER_GROUP = re.compile(r"\(([^()]+)\)")
-_FORBIDDEN_LEAN_TOKENS = re.compile(r":=|(?:\b(?:sorry|axiom|theorem|def|opaque|lemma)\b)")
+_VALID_LEAN_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
+_ALLOWED_SORTS = frozenset({"Int", "Bool"})
+# Strict allowlist for candidate Lean arithmetic/boolean statements (replaces the
+# porous regex blocklist so metaprogramming/commands like `#eval`, `run_cmd`,
+# `sorryAx`, `admit`, or `.`-qualified names cannot reach `lean`).
+_STMT_TOKEN_RE = re.compile(
+    r"\s+|"
+    r"<->|->|/\\|\\/|<=|>=|!=|"
+    r"[().,:+\-*/%=≠<≤>≥∧∨¬→↔∀∃]|"
+    r"\d+|"
+    r"[A-Za-z_][A-Za-z0-9_']*"
+)
+_DISALLOWED_STMT_WORDS = frozenset(
+    {
+        "sorry",
+        "sorryAx",
+        "admit",
+        "axiom",
+        "theorem",
+        "lemma",
+        "def",
+        "opaque",
+        "abbrev",
+        "structure",
+        "inductive",
+        "class",
+        "instance",
+        "macro",
+        "syntax",
+        "elab",
+        "run_cmd",
+        "declare_syntax_cat",
+        "open",
+        "import",
+        "namespace",
+        "section",
+        "variable",
+        "universe",
+        "attribute",
+        "set_option",
+        "private",
+        "protected",
+        "noncomputable",
+        "unsafe",
+        "partial",
+        "where",
+        "by",
+        "let",
+        "do",
+        "match",
+        "with",
+        "fun",
+        "in",
+        "end",
+    }
+)
+
+
+def _is_safe_lean_expr(text: str) -> bool:
+    """Allowlist lexer check: only LIA/Bool expressions and quantifiers."""
+    if not text or "\n" in text or "\r" in text:
+        return False
+    pos = 0
+    n = len(text)
+    while pos < n:
+        m = _STMT_TOKEN_RE.match(text, pos)
+        if m is None:
+            return False
+        tok = m.group()
+        pos = m.end()
+        if tok == ".":
+            return False
+        if (tok[0].isalpha() or tok[0] == "_") and tok in _DISALLOWED_STMT_WORDS:
+            return False
+    return True
 
 
 def _parse_lean_binders(binder_text: str) -> dict[str, str] | None:
@@ -85,10 +159,8 @@ def _split_binders(statement: str) -> tuple[str, str] | None:
 def _probe_text(name: str, statement: str, sequent: str) -> str | None:
     """Build the biconditional probe with binders hoisted into theorem
     parameters (discovery: parenthesized forall bodies are omega-invisible).
-    Returns None when the candidate statement uses forbidden proof tokens or
+    Returns None when the candidate statement uses disallowed Lean tokens or
     binder types that disagree with the sequent (fail loud as lossy, S4)."""
-    if _FORBIDDEN_LEAN_TOKENS.search(statement):
-        return None
     stmt_split = _split_binders(statement)
     seq_split = _split_binders(sequent)
     seq_map = _parse_lean_binders(seq_split[0]) if seq_split is not None else {}
@@ -97,13 +169,17 @@ def _probe_text(name: str, statement: str, sequent: str) -> str | None:
         if stmt_map is None or seq_map is None:
             return None
         for var_name, var_sort in stmt_map.items():
+            if not _VALID_LEAN_IDENT.match(var_name) or var_sort not in _ALLOWED_SORTS:
+                return None
             if var_name in seq_map and seq_map[var_name] != var_sort:
                 return None
         # Also reject extra binders in candidate whose sorts aren't checked if sequent had binders
         if seq_map and set(stmt_map) != set(seq_map):
             return None
     binders, seq_body = seq_split if seq_split is not None else ("", sequent)
-    stmt_body = stmt_split[1] if stmt_split is not None else statement
+    stmt_body = stmt_split[1] if stmt_split is not None else statement.strip()
+    if not _is_safe_lean_expr(stmt_body):
+        return None
     params = f" {binders}" if binders else ""
     return f"theorem {name}{params} : ({stmt_body}) ↔ ({seq_body}) := by omega"
 

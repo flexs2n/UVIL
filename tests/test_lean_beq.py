@@ -169,3 +169,24 @@ def test_check_lean_beq_skips_unattested_obligations() -> None:
     checked = check_lean([obl], beq=True)
     assert not checked.proofs
     assert not checked.evidence
+
+
+@pytest.mark.parametrize(
+    "injected",
+    [
+        "True\n#eval IO.println 1",
+        "#eval 1 + 1",
+        "by sorryAx",
+        "True) := by exact sorryAx --",
+        "IO.Process.output",
+        "run_cmd pure ()",
+    ],
+)
+def test_beq_rejects_non_expression_or_metaprogramming_tokens(injected: str) -> None:
+    from uvil.adapters.lean.beq import _probe_text
+
+    obl = _obligation()
+    assert _probe_text("uvil_beq_test", injected, lean_statement(obl)) is None
+    translation = statement_equivalence(obl, injected)
+    assert translation.soundness_discipline == "lossy"
+    assert "binder/syntax guard" in " ".join(translation.residuals.dropped_fragments)

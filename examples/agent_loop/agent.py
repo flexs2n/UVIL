@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import json
 import os
-import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -92,17 +91,6 @@ class LLMRepairAgent:
                 f"provider ({', '.join(p or 'generic' for p in _OPENAI_COMPATIBLE_PROVIDERS)})"
             )
         base_url = os.environ.get(BASE_URL_ENV)
-        # Bearer key: the explicit UVIL_AGENT_KEY; else the named provider's
-        # own key; else any present provider key (Fireworks before OpenAI) -
-        # these authenticate to their vendor, and reusing one against an
-        # explicit endpoint is the user's explicit choice. The Anthropic key
-        # is NOT a fallback - its wire format does not use Bearer auth at all.
-        key = os.environ.get(KEY_ENV)
-        if key is None:
-            if provider == "openai":
-                key = os.environ.get(OPENAI_KEY_ENV) or os.environ.get(FIREWORKS_KEY_ENV, "")
-            else:
-                key = os.environ.get(FIREWORKS_KEY_ENV) or os.environ.get(OPENAI_KEY_ENV, "")
         if base_url is None:
             # Provider presets, named provider first, then key presence.
             # Each preset endpoint is OpenAI-compatible; only Ollama (local)
@@ -114,6 +102,20 @@ class LLMRepairAgent:
             elif provider == "ollama":
                 host = os.environ.get(OLLAMA_HOST_ENV, OLLAMA_DEFAULT_HOST)
                 base_url = f"http://{host}/v1"
+        # Bearer key: explicit UVIL_AGENT_KEY wins; otherwise bind strictly to the
+        # selected provider so an OpenAI key is never leaked to Fireworks/Ollama
+        # (or vice versa). Custom explicit URLs without a named provider fall back
+        # to Fireworks then OpenAI when UVIL_AGENT_KEY is unset.
+        key = os.environ.get(KEY_ENV)
+        if key is None:
+            if provider == "openai" or (not provider and base_url == OPENAI_BASE_URL):
+                key = os.environ.get(OPENAI_KEY_ENV, "")
+            elif provider == "fireworks" or (not provider and base_url == FIREWORKS_BASE_URL):
+                key = os.environ.get(FIREWORKS_KEY_ENV, "")
+            elif provider == "ollama":
+                key = ""
+            else:
+                key = os.environ.get(FIREWORKS_KEY_ENV) or os.environ.get(OPENAI_KEY_ENV, "")
         model = os.environ.get(MODEL_ENV)
         if not base_url or not model:
             raise RuntimeError(
@@ -142,16 +144,16 @@ class LLMRepairAgent:
                     {"role": "user", "content": user},
                 ],
                 "temperature": self.temperature,
-                **({"max_tokens": max_tokens} if max_tokens is not None else {}),
+                "max_tokens": max_tokens if max_tokens is not None else self.max_tokens,
             }
         ).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if self.key:
+            headers["Authorization"] = f"Bearer {self.key}"
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.key}",
-            },
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(request, timeout=120) as response:
@@ -263,8 +265,6 @@ class DemoRepairAgent:
     only feedback signal it uses) with the saturating-clamp repair, so the
     recorded session is reproducible without any network or provider.
     """
-
-    _REPAIRS: dict[int, str] = {}
 
     def reply(self, iteration: int, program: str, feedback: list[dict[str, Any]]) -> str:
         from repairs import repair_for
