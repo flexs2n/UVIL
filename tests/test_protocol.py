@@ -195,7 +195,13 @@ def test_no_op_reorder_same_identity_hits_cache(tmp_path: Path) -> None:
 
     reordered_ctx = list(reversed(obl.sequent.context))
     reordered = obl.model_copy(
-        update={"sequent": Sequent(context=reordered_ctx, goal=obl.sequent.goal)}
+        update={
+            "sequent": Sequent(
+                context=reordered_ctx,
+                goal=obl.sequent.goal,
+                var_sorts=obl.sequent.var_sorts,
+            )
+        }
     )
     result = check_incremental([reordered], store, ledger, backend="z3")
     assert result.reused == [artifact_id(reordered)]
@@ -256,8 +262,9 @@ def test_cache_identity_matches_m0_tuple() -> None:
         spec=obl.spec_ref,
         semantics_model=obl.semantics_model,
         program_fragment=obl.program_ref,
-        profile_version=obl.target_profile.rsplit("@", 1)[-1],
+        profile_version=obl.target_profile,
         sequent=obl.sequent,
+        theories=obl.theories,
     )
 
 

@@ -74,8 +74,8 @@ def test_import_obligation_counts() -> None:
     result = import_module(FULL_MODULE, "full.bpl")
     assert result.ok, [d.native_message for d in result.diagnostics]
     counts = {name: len(p.obligations) for name, p in result.procedures.items()}
-    # clamp: 4 asserts + loop initiation + loop preservation (WP VCG)
-    assert counts == {"clamp": 6, "arrays": 1, "seqs": 1, "quantified": 1}
+    # clamp: 4 asserts + loop initiation + loop preservation + 1 ensures (WP VCG)
+    assert counts == {"clamp": 7, "arrays": 1, "seqs": 1, "quantified": 1}
 
 
 def test_import_wp_markers_and_budget() -> None:
@@ -149,9 +149,9 @@ procedure a(x: int)
 def test_var_sorts_populated() -> None:
     result = import_module(FULL_MODULE, "full.bpl")
     arrays = result.procedures["arrays"].obligations[0]
-    assert arrays.sequent.var_sorts == {"a": "(Array Int Int)"}
+    assert arrays.sequent.var_sorts["a"] == "(Array Int Int)"
     seqs = result.procedures["seqs"].obligations[0]
-    assert seqs.sequent.var_sorts == {"s": "(Seq Int)"}
+    assert seqs.sequent.var_sorts["s"] == "(Seq Int)"
 
 
 def test_out_of_subset_if_is_loud() -> None:
@@ -209,3 +209,46 @@ def test_obligations_json_snapshot(snapshot: SnapshotAssertion) -> None:
         json.loads(o.model_dump_json()) for p in result.procedures.values() for o in p.obligations
     ]
     assert payload == snapshot
+
+
+def test_boogie_real_literal_div_chained_fn_free_ensures_and_parameterized_sorts() -> None:
+    from uvil.check.core import check
+
+    src = """
+const K: real := 2.0;
+function g(x: int) returns (int) { x + 1 }
+function f(x: int) returns (int) { g(x) }
+
+procedure p(x: int, a: [int]bool, s: seq<bool>) returns (r: int)
+  free ensures r == x + 1
+{
+  var inner: bool;
+  assert 1.0 / K == 0.5;
+  r := f(x);
+  assert r == g(x);
+  while false
+  {
+    var nested: bool;
+    nested := true;
+    assert nested;
+  }
+}
+"""
+    res = import_module(src, "ext.bpl")
+    assert res.ok, [d.native_message for d in res.diagnostics]
+    obls = res.obligations
+    assert obls[0].sequent.var_sorts["K"] == "Real"
+    checked = check(obls)
+    assert all(o.status == "discharged" for o in checked.obligations)
+
+    arr_src = """
+procedure arr(a: [int]bool, s: seq<bool>)
+{
+  assert a[0] == a[0];
+  assert s[0] == s[0];
+}
+"""
+    arr_res = import_module(arr_src, "sorts.bpl")
+    assert arr_res.ok
+    assert arr_res.obligations[0].sequent.var_sorts == {"a": "(Array Int Bool)"}
+    assert arr_res.obligations[1].sequent.var_sorts["s"] == "(Seq Bool)"

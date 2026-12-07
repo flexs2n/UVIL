@@ -158,6 +158,7 @@
           'op': 'le',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'x': 'Int',
         }),
       }),
@@ -347,6 +348,7 @@
           'op': 'ge',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'x': 'Int',
           'y!0': 'Int',
         }),
@@ -571,6 +573,7 @@
           'op': 'gt',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'x': 'Int',
           'y!0': 'Int',
         }),
@@ -795,6 +798,7 @@
           'op': 'ge',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'x': 'Int',
           'y!0': 'Int',
         }),
@@ -1064,6 +1068,7 @@
           'op': 'ge',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'x': 'Int',
           'y!0': 'Int',
           'y!1': 'Int',
@@ -1328,6 +1333,316 @@
           'op': 'ge',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
+          'x': 'Int',
+          'y!0': 'Int',
+          'y!2': 'Int',
+        }),
+      }),
+      'spec_ref': 'uvil:specification@1:c77d4796da588d1e6b390dd38b276a22fa82ada551e993df1459701875522105',
+      'status': 'open',
+      'target_profile': 'uvil.boogie@1',
+      'theories': list([
+        'uvil.core.int@1',
+      ]),
+    }),
+    dict({
+      'cost_budget': dict({
+        'kernel_ms': None,
+        'solver_ms': 2000,
+      }),
+      'origin_backend': 'boogie-wp',
+      'program_ref': 'uvil:program@1:e5cba394558bd3fbfd01ef6b3bdc81100bc9fed2a0d7b34a9b26164dee9f2fa9',
+      'semantics_model': 'model:why3-memory.v1',
+      'sequent': dict({
+        'context': list([
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'MAX',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  0,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'ge',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'MAX',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  100,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'eq',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  dict({
+                    'args': list([
+                      'x',
+                    ]),
+                    'op': 'var',
+                  }),
+                  dict({
+                    'args': list([
+                      dict({
+                        'args': list([
+                          100,
+                        ]),
+                        'op': 'const',
+                      }),
+                    ]),
+                    'op': 'neg',
+                  }),
+                ]),
+                'op': 'ge',
+              }),
+              dict({
+                'args': list([
+                  dict({
+                    'args': list([
+                      'x',
+                    ]),
+                    'op': 'var',
+                  }),
+                  dict({
+                    'args': list([
+                      100,
+                    ]),
+                    'op': 'const',
+                  }),
+                ]),
+                'op': 'le',
+              }),
+            ]),
+            'op': 'and',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'x',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  50,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'le',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  dict({
+                    'args': list([
+                      dict({
+                        'args': list([
+                          'x',
+                        ]),
+                        'op': 'var',
+                      }),
+                      dict({
+                        'args': list([
+                          0,
+                        ]),
+                        'op': 'const',
+                      }),
+                    ]),
+                    'op': 'ge',
+                  }),
+                  dict({
+                    'args': list([
+                      'x',
+                    ]),
+                    'op': 'var',
+                  }),
+                  dict({
+                    'args': list([
+                      dict({
+                        'args': list([
+                          'x',
+                        ]),
+                        'op': 'var',
+                      }),
+                    ]),
+                    'op': 'neg',
+                  }),
+                ]),
+                'op': 'ite',
+              }),
+              dict({
+                'args': list([
+                  100,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'le',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'y!0',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  dict({
+                    'args': list([
+                      1000,
+                    ]),
+                    'op': 'const',
+                  }),
+                ]),
+                'op': 'neg',
+              }),
+            ]),
+            'op': 'ge',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'y!0',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  0,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'gt',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'y!2',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  0,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'ge',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  dict({
+                    'args': list([
+                      'y!2',
+                    ]),
+                    'op': 'var',
+                  }),
+                  dict({
+                    'args': list([
+                      10,
+                    ]),
+                    'op': 'const',
+                  }),
+                ]),
+                'op': 'lt',
+              }),
+            ]),
+            'op': 'not',
+          }),
+          dict({
+            'args': list([
+              dict({
+                'args': list([
+                  'y!2',
+                ]),
+                'op': 'var',
+              }),
+              dict({
+                'args': list([
+                  0,
+                ]),
+                'op': 'const',
+              }),
+            ]),
+            'op': 'ge',
+          }),
+        ]),
+        'goal': dict({
+          'args': list([
+            dict({
+              'args': list([
+                dict({
+                  'args': list([
+                    dict({
+                      'args': list([
+                        100,
+                      ]),
+                      'op': 'const',
+                    }),
+                  ]),
+                  'op': 'neg',
+                }),
+                dict({
+                  'args': list([
+                    'y!2',
+                  ]),
+                  'op': 'var',
+                }),
+              ]),
+              'op': 'le',
+            }),
+            dict({
+              'args': list([
+                dict({
+                  'args': list([
+                    'y!2',
+                  ]),
+                  'op': 'var',
+                }),
+                dict({
+                  'args': list([
+                    100,
+                  ]),
+                  'op': 'const',
+                }),
+              ]),
+              'op': 'le',
+            }),
+          ]),
+          'op': 'and',
+        }),
+        'var_sorts': dict({
+          'MAX': 'Int',
           'x': 'Int',
           'y!0': 'Int',
           'y!2': 'Int',
@@ -1453,6 +1768,7 @@
           'op': 'eq',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'a': '(Array Int Int)',
         }),
       }),
@@ -1571,6 +1887,7 @@
           'op': 'eq',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           's': '(Seq Int)',
         }),
       }),
@@ -1792,6 +2109,7 @@
           'op': 'forall',
         }),
         'var_sorts': dict({
+          'MAX': 'Int',
           'n': 'Int',
         }),
       }),

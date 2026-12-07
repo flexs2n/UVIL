@@ -43,7 +43,7 @@
         "parse"
       ],
       "diagnostic_note": "type 'ref' is outside the accepted subset (use int/bool/real/[T]T/seq<T>)",
-      "dropped_boilerplate_lines": 40,
+      "dropped_boilerplate_lines": 41,
       "expected_subset": "out-of-subset",
       "file": "array_sum.dfy",
       "import_outcome": "out-of-subset",
@@ -104,7 +104,7 @@
         "parse"
       ],
       "diagnostic_note": "type 'ref' is outside the accepted subset (use int/bool/real/[T]T/seq<T>)",
-      "dropped_boilerplate_lines": 34,
+      "dropped_boilerplate_lines": 32,
       "expected_subset": "out-of-subset",
       "file": "forall_array.dfy",
       "import_outcome": "out-of-subset",
@@ -219,33 +219,34 @@
       "file": "vec_push.dfy",
       "import_outcome": "imported",
       "native_status": "verified",
-      "obligations": 1,
+      "obligations": 2,
       "z3_statuses": [
+        "discharged",
         "discharged"
       ]
     }
   },
   "meta": {
-    "cert_digest_prefix": "6fcfd6faa6b80f6f",
+    "cert_digest_prefix": "181398ab8f52ba25",
     "classification_counts": {
       "G0": 0,
       "G1": 2,
       "G2": 0,
-      "G3": 6
+      "G3": 7
     },
     "dafny_pin": "4.9.0",
     "files": 18,
     "import_downgrade_rate": 0.5556,
     "imported_files": 8,
-    "isabelle_attested": 6,
+    "isabelle_attested": 7,
     "isabelle_mismatch": 0,
     "isabelle_unproved": 2,
-    "lean_attested": 6,
-    "lean_beq_kernel_checked": 6,
+    "lean_attested": 7,
+    "lean_beq_kernel_checked": 7,
     "lean_mismatch": 0,
     "native_z3_disagreements": 0,
-    "obligations_imported": 8,
+    "obligations_imported": 9,
     "out_of_subset_files": 10,
-    "total_dropped_boilerplate_lines": 312
+    "total_dropped_boilerplate_lines": 311
   }
 }

@@ -288,6 +288,7 @@ class Parser:
         self.pos = 0
         self.scopes: list[dict[str, BoogieType]] = [{}]
         self.aliases: dict[str, BoogieType] = {}
+        self.fn_sorts: dict[str, str] = {}
 
     # -- token helpers ------------------------------------------------------
 
@@ -502,6 +503,7 @@ class Parser:
             self.expect("}")
         else:
             self.expect(";")
+        self.fn_sorts[name] = returns[0].type.sort
         return FunctionDecl(name=name, params=params, return_type=returns[0].type, body=body)
 
     def _parse_param_list(self, _end: str) -> list[Param]:
@@ -538,54 +540,59 @@ class Parser:
         span_start = self.tokens[self.pos - 1].char_start
         name = self.expect_identifier()
         self.scopes.append({})
-        params: list[Param] = []
-        if self.accept("("):
-            params = self._parse_param_list(")")
-            self.expect(")")
-        returns: list[Param] = []
-        if self.at_keyword("returns"):
-            self.expect_keyword("returns")
-            self.expect("(")
-            returns = self._parse_param_list(")")
-            self.expect(")")
-        requires: list[Term] = []
-        ensures: list[Term] = []
-        modifies: list[str] = []
-        while self.peek() is not None and (
-            self.at_keyword("requires")
-            or self.at_keyword("ensures")
-            or self.at_keyword("modifies")
-            or self.at_keyword("free")
-        ):
-            if self._accept_keyword("free") or self.at_keyword("requires"):
-                self.expect_keyword("requires")
-                requires.append(self._parse_expr())
-                self.accept(";")
-            elif self.at_keyword("ensures"):
-                self.expect_keyword("ensures")
-                ensures.append(self._parse_expr())
-                self.accept(";")
-            else:
-                self.expect_keyword("modifies")
-                modifies.append(self.expect_identifier())
-                while self.accept(","):
+        try:
+            params: list[Param] = []
+            if self.accept("("):
+                params = self._parse_param_list(")")
+                self.expect(")")
+            returns: list[Param] = []
+            if self.at_keyword("returns"):
+                self.expect_keyword("returns")
+                self.expect("(")
+                returns = self._parse_param_list(")")
+                self.expect(")")
+            requires: list[Term] = []
+            ensures: list[Term] = []
+            modifies: list[str] = []
+            while self.peek() is not None and (
+                self.at_keyword("requires")
+                or self.at_keyword("ensures")
+                or self.at_keyword("modifies")
+                or self.at_keyword("free")
+            ):
+                is_free = self._accept_keyword("free")
+                if self.at_keyword("requires"):
+                    self.expect_keyword("requires")
+                    requires.append(self._parse_expr())
+                    self.accept(";")
+                elif self.at_keyword("ensures"):
+                    self.expect_keyword("ensures")
+                    ensures.append(self._parse_expr())
+                    self.accept(";")
+                elif not is_free and self.at_keyword("modifies"):
+                    self.expect_keyword("modifies")
                     modifies.append(self.expect_identifier())
-                self.accept(";")
-        body: list[Stmt] = []
-        if self.accept("{"):
-            body = self._parse_block()
-        span_end = self.tokens[self.pos - 1].char_start + len(self.tokens[self.pos - 1].text)
-        self.scopes.pop()
-        return ProcedureDecl(
-            name=name,
-            params=params,
-            returns=returns,
-            requires=requires,
-            ensures=ensures,
-            modifies=modifies,
-            body=body,
-            source_span=(span_start, span_end),
-        )
+                    while self.accept(","):
+                        modifies.append(self.expect_identifier())
+                    self.accept(";")
+                else:
+                    raise self.error("expected 'requires' or 'ensures' after 'free'")
+            body: list[Stmt] = []
+            if self.accept("{"):
+                body = self._parse_block()
+            span_end = self.tokens[self.pos - 1].char_start + len(self.tokens[self.pos - 1].text)
+            return ProcedureDecl(
+                name=name,
+                params=params,
+                returns=returns,
+                requires=requires,
+                ensures=ensures,
+                modifies=modifies,
+                body=body,
+                source_span=(span_start, span_end),
+            )
+        finally:
+            self.scopes.pop()
 
     def _accept_keyword(self, keyword: str) -> bool:
         if self.at_keyword(keyword):
@@ -771,10 +778,25 @@ class Parser:
         return "intdiv"
 
     def _term_sort_guess(self, term: Term) -> str:
+        if term.op == "const" and term.args and isinstance(term.args[0], float):
+            return "real"
         if term.op == "var" and term.args and isinstance(term.args[0], str):
-            found = self.lookup(term.args[0])
+            name = term.args[0]
+            if name.startswith("old(") and name.endswith(")"):
+                name = name[4:-1]
+            found = self.lookup(name)
             if found is not None:
                 return found.sort
+        if term.op == "call" and term.args and isinstance(term.args[0], str):
+            return self.fn_sorts.get(term.args[0], "int")
+        if term.op in ("neg", "add", "sub", "mul", "realdiv"):
+            for a in term.args:
+                if isinstance(a, Term) and self._term_sort_guess(a) == "real":
+                    return "real"
+        if term.op == "ite" and len(term.args) == 3:
+            for branch in term.args[1:]:
+                if isinstance(branch, Term) and self._term_sort_guess(branch) == "real":
+                    return "real"
         return "int"
 
     def _parse_unary(self) -> Term:
@@ -853,6 +875,11 @@ class Parser:
             self.expect("(")
             inner = self.expect_identifier()
             self.expect(")")
+            if self.lookup(inner) is None:
+                raise self.error(
+                    f"unknown identifier {inner!r} in old(...) "
+                    "(not declared in the accepted subset)"
+                )
             return Term(op="var", args=[f"old({inner})"])
         if tok.text == "forall" or tok.text == "exists":
             return self._parse_quantifier(tok.text)

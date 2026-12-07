@@ -108,15 +108,32 @@ def test_obligation_identity_stability() -> None:
         spec=obl.spec_ref,
         semantics_model=obl.semantics_model,
         program_fragment=obl.program_ref,
-        profile_version="1",
+        profile_version=obl.target_profile,
         sequent=obl.sequent,
+        theories=obl.theories,
     )
     obl2 = obl.model_copy(update={"target_profile": "uvil.boogie@2"})
+    obl3 = obl.model_copy(update={"target_profile": "uvil.lean@1"})
     assert (
         obligation_identity_for(obl2) != obligation_identity_for(obl)
+        and obligation_identity_for(obl3) != obligation_identity_for(obl)
         and a != c
         and a.startswith("oblid:")
     )
+
+
+def test_obligation_identity_distinguishes_sorts_and_theories() -> None:
+    from uvil.store import obligation_identity_for
+
+    base = make_obligation()
+    bool_sorts = base.model_copy(
+        update={
+            "sequent": base.sequent.model_copy(update={"var_sorts": {"cap": "Bool", "len": "Bool"}})
+        }
+    )
+    diff_theories = base.model_copy(update={"theories": ["uvil.core.bool@1"]})
+    assert obligation_identity_for(bool_sorts) != obligation_identity_for(base)
+    assert obligation_identity_for(diff_theories) != obligation_identity_for(base)
 
 
 def test_obligation_identity_sequent_component() -> None:

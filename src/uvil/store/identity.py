@@ -20,16 +20,16 @@ from collections.abc import Sequence
 
 from ..artifacts.base import canonical_json_bytes, sha256_hex
 from ..artifacts.obligation import Obligation, Sequent
-from ..artifacts.terms import Term
 
 
-def _canonical_sequent(context: Sequence[Term], goal: Term) -> dict[str, object]:
+def _canonical_sequent(sequent: Sequent) -> dict[str, object]:
     return {
         # context order is normalized away (no-op formatting churn stays a hit)
         "context": sorted(
-            canonical_json_bytes(t.model_dump(mode="json")).decode("utf-8") for t in context
+            canonical_json_bytes(t.model_dump(mode="json")).decode("utf-8") for t in sequent.context
         ),
-        "goal": canonical_json_bytes(goal.model_dump(mode="json")).decode("utf-8"),
+        "goal": canonical_json_bytes(sequent.goal.model_dump(mode="json")).decode("utf-8"),
+        "var_sorts": dict(sorted(sequent.var_sorts.items())),
     }
 
 
@@ -39,13 +39,15 @@ def obligation_identity(
     program_fragment: str,
     profile_version: str,
     sequent: Sequent,
+    theories: Sequence[str] = (),
 ) -> str:
     payload = {
         "spec": spec,
         "semantics_model": semantics_model,
         "program_fragment": program_fragment,
         "profile_version": profile_version,
-        "sequent": _canonical_sequent(sequent.context, sequent.goal),
+        "theories": sorted(theories),
+        "sequent": _canonical_sequent(sequent),
     }
     return "oblid:" + sha256_hex(canonical_json_bytes(payload))
 
@@ -57,6 +59,7 @@ def obligation_identity_for(obl: Obligation) -> str:
         spec=obl.spec_ref,
         semantics_model=obl.semantics_model,
         program_fragment=obl.program_ref,
-        profile_version=obl.target_profile.rsplit("@", 1)[-1],
+        profile_version=obl.target_profile,
         sequent=obl.sequent,
+        theories=obl.theories,
     )

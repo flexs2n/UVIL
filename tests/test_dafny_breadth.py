@@ -57,10 +57,11 @@ def test_dafny_corpus_live_replay_subset_and_downgrades() -> None:
         sliced, dropped = subset_slice(boogie)
         assert dropped == MANIFEST["expected"][fname]["dropped_boilerplate_lines"]
         imported = import_module(sliced, filename=fname)
-        assert imported.ok and len(imported.obligations) == 1
+        assert imported.ok
+        assert len(imported.obligations) == MANIFEST["expected"][fname]["obligations"]
         checked = check(imported.obligations, backend="z3")
         assert checked.run is not None
-        assert checked.run.verdicts[0].status == expected_z3
+        assert [v.status for v in checked.run.verdicts] == [expected_z3] * len(imported.obligations)
 
     for fname in ("divmod_const.dfy", "seq_append.dfy"):
         boogie = frontend.translate(DAFNY_DIR / fname)

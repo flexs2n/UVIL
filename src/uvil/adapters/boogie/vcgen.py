@@ -26,11 +26,12 @@ Semantics pinned there (and in ADR 0008):
   renames the body-modified variables fresh and appends `I@exit` and `¬G@exit`
   to the path. A loop with no invariants emits no init/preservation
   obligations and its exit frame assumes only `¬G@exit`.
-- `return;` marks the rest of the block unreachable: the path gets `false`,
-  so downstream obligations are vacuous (honestly dischargeable).
+- `return;` emits exit `ensures` obligations under the current path, then marks
+  the rest of the block unreachable (`false` on path) so downstream assertions
+  are vacuous; procedures falling off the end of their body also emit exit
+  `ensures` obligations.
 - `if` statements and procedure calls stay out-of-subset (parse-time errors,
-  unchanged); `ensures` clauses are recorded in the I2 contracts but produce
-  no obligations (same as the M1 path; exit-code checking is future work).
+  unchanged); `old(x)` resolves to the pre-state entry symbol `x`.
 
 The sequencing/renaming is deterministic: fresh-name counters and the
 modified-variable sets are derived from program order, so the same source
@@ -166,12 +167,29 @@ def _modified_vars(stmts: list[Stmt]) -> set[str]:
 
 
 class _Walker:
-    def __init__(self, sorts: dict[str, str], resolve: Resolve) -> None:
+    def __init__(
+        self, sorts: dict[str, str], resolve: Resolve, ensures: list[Term] | None = None
+    ) -> None:
         self.fresh = _FreshNames()
         self.resolve = resolve
         # sorts is mutated: fresh names are recorded here so obligation
         # var_sorts maps them to the right SMT sort.
         self.sorts = sorts
+        self.entry_vars = sorted(sorts)
+        self.ensures = [resolve(e) for e in (ensures or ())]
+
+    def _subst_map(self, vm: dict[str, Term]) -> dict[str, Term]:
+        mapping = dict(vm)
+        for name in self.entry_vars:
+            mapping.setdefault(f"old({name})", Term(op="var", args=[name]))
+        return mapping
+
+    def _eval(self, term: Term, vm: dict[str, Term]) -> Term:
+        return self.resolve(substitute(term, self._subst_map(vm)))
+
+    def _emit_ensures(self, path: list[Term], vm: dict[str, Term], out: list[WPObligation]) -> None:
+        for clause in self.ensures:
+            out.append(WPObligation(context=list(path), goal=self._eval(clause, vm)))
 
     def _rename(self, name: str, vm: dict[str, Term]) -> Term:
         fresh = self.fresh.fresh(name)
@@ -182,13 +200,15 @@ class _Walker:
 
     def walk(
         self, stmts: list[Stmt], path: list[Term], vm: dict[str, Term], out: list[WPObligation]
-    ) -> None:
+    ) -> bool:
+        """Walk statements; returns True if control reaches the end (no return)."""
+        returned = False
         for stmt in stmts:
             match stmt:
                 case AssumeStmt(term=term):
-                    path.append(self.resolve(substitute(term, vm)))
+                    path.append(self._eval(term, vm))
                 case AssertStmt(term=term, by_body=by_body):
-                    goal = self.resolve(substitute(term, vm))
+                    goal = self._eval(term, vm)
                     if by_body:
                         by_path = list(path)
                         by_vm = dict(vm)
@@ -200,7 +220,7 @@ class _Walker:
                     out.append(WPObligation(context=context, goal=goal))
                     path.append(goal)  # the assert is assumed downstream
                 case AssignStmt(target=name, term=value) if isinstance(name, str):
-                    vm[name] = self.resolve(substitute(value, vm))
+                    vm[name] = self._eval(value, vm)
                 case AssignStmt(target=(aname, idx), term=value):
                     sort = self.sorts.get(aname, "int")
                     update_op = "seq.update" if sort == "seq" else "store"
@@ -211,8 +231,8 @@ class _Walker:
                         op=update_op,
                         args=[
                             base,
-                            self.resolve(substitute(idx, vm)),
-                            self.resolve(substitute(value, vm)),
+                            self._eval(idx, vm),
+                            self._eval(value, vm),
                         ],
                     )
                 case HavocStmt(names=names):
@@ -223,10 +243,14 @@ class _Walker:
                 case VarStmt():
                     pass
                 case ReturnStmt():
+                    if not returned:
+                        self._emit_ensures(path, vm, out)
+                        returned = True
                     # everything after is unreachable: vacuously satisfiable
                     path.append(Term(op="const", args=[False]))
                 case _:  # pragma: no cover - all subset statements are handled
                     raise AssertionError(f"unhandled statement: {stmt!r}")
+        return not returned
 
     def _walk_while(
         self,
@@ -237,7 +261,7 @@ class _Walker:
         vm: dict[str, Term],
         out: list[WPObligation],
     ) -> None:
-        invs_init = [self.resolve(substitute(i, vm)) for i in invariants]
+        invs_init = [self._eval(i, vm) for i in invariants]
         if invs_init:
             # initiation: the pre-loop state establishes the invariant
             out.append(WPObligation(context=list(path), goal=_and(invs_init)))
@@ -250,8 +274,8 @@ class _Walker:
         head_vm = dict(vm)
         for name in modified:
             self._rename(name, head_vm)
-        guard_head = self.resolve(substitute(guard, head_vm))
-        invs_head = [self.resolve(substitute(i, head_vm)) for i in invariants]
+        guard_head = self._eval(guard, head_vm)
+        invs_head = [self._eval(i, head_vm) for i in invariants]
 
         # body obligations run under the loop-head frame: I@head ∧ G@head assumed
         body_path = [*path, *invs_head, guard_head]
@@ -261,7 +285,7 @@ class _Walker:
         if invariants:
             # preservation: from body_path (path, I@head, G@head, and any body
             # assumes/asserts), the post-body state re-establishes I
-            invs_end = [self.resolve(substitute(i, body_vm)) for i in invariants]
+            invs_end = [self._eval(i, body_vm) for i in invariants]
             out.append(
                 WPObligation(
                     context=list(body_path),
@@ -272,8 +296,8 @@ class _Walker:
         # exit frame: modified variables take fresh arbitrary values
         for name in modified:
             self._rename(name, vm)
-        invs_exit = [self.resolve(substitute(i, vm)) for i in invariants]
-        guard_exit = self.resolve(substitute(guard, vm))
+        invs_exit = [self._eval(i, vm) for i in invariants]
+        guard_exit = self._eval(guard, vm)
         path.extend(invs_exit)
         path.append(Term(op="not", args=[guard_exit]))
 
@@ -285,7 +309,10 @@ def wp_procedure(
     resolve: Resolve,
 ) -> list[WPObligation]:
     """The WP obligations of one procedure body, in program order."""
-    walker = _Walker(sorts, resolve)
+    walker = _Walker(sorts, resolve, ensures=proc.ensures)
     out: list[WPObligation] = []
-    walker.walk(proc.body, list(base_context), {}, out)
+    path = list(base_context)
+    vm: dict[str, Term] = {}
+    if walker.walk(proc.body, path, vm, out):
+        walker._emit_ensures(path, vm, out)
     return out

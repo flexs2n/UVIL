@@ -368,3 +368,42 @@ procedure capture_bug(x: int, y: int)
     )
     (obl,) = imported.obligations
     assert _status(obl) == "refuted"
+
+
+def test_ensures_exit_wp_and_old_semantics() -> None:
+    good = _import(
+        """
+procedure inc(x: int) returns (r: int)
+  ensures r == old(x) + 1
+{
+  r := x + 1;
+  return;
+}
+"""
+    )
+    (good_obl,) = good.obligations
+    assert _status(good_obl) == "discharged"
+
+    bad = _import(
+        """
+procedure bad_ensures(x: int) returns (r: int)
+  ensures r > 100
+{
+  r := 0;
+}
+"""
+    )
+    (bad_obl,) = bad.obligations
+    assert _status(bad_obl) == "refuted"
+
+    old_bad = _import(
+        """
+procedure bad_old(x: int)
+{
+  x := x + 1;
+  assert old(x) == x;
+}
+"""
+    )
+    (old_obl,) = old_bad.obligations
+    assert _status(old_obl) == "refuted"

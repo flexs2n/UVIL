@@ -1,0 +1,1 @@
+theorem uvil_obl_772baaeb842a : ∀ (a : Int) (b : Int) (c : Int) (d : Int), ((b + a) = (a + b)) → (((b + a) + c) = ((a + b) + c)) → ((((b + a) + c) + d) = (((a + b) + c) + d)) → ((((b + a) + c) + d) = (((a + b) + c) + d)) := by omega

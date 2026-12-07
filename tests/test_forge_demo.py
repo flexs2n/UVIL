@@ -46,16 +46,16 @@ def test_distilled_encoding_is_refuted_and_repair_discharges() -> None:
     assert len(checked_buggy.counterexamples) == 1  # the I6 witness travels
 
     checked_fixed = run_check(list(fixed.obligations), backend="z3", timeout_ms=5000)
-    assert checked_fixed.obligations[0].status == "discharged"
+    assert all(o.status == "discharged" for o in checked_fixed.obligations)
 
 
 @pytest.mark.skipif(not LEAN_AVAILABLE, reason="lean not installed (elan absent)")
 def test_repaired_sequent_lean_twin_attests() -> None:
     fixed = import_module((DEMO / "clamp_fixed.bpl").read_text(encoding="utf-8"), "clamp_fixed.bpl")
     result = check_lean(list(fixed.obligations))
-    assert result.obligations[0].status == "discharged"
-    assert len(result.proofs) == 1
-    assert result.run is not None and result.run.verdicts[0].status == "discharged"
+    assert all(o.status == "discharged" for o in result.obligations)
+    assert len(result.proofs) == len(fixed.obligations)
+    assert result.run is not None and all(v.status == "discharged" for v in result.run.verdicts)
 
 
 @pytest.mark.skipif(not ESBMC_AVAILABLE, reason="esbmc not installed (pin: v8.5)")

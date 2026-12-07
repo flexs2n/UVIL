@@ -20,11 +20,15 @@ from ...artifacts.terms import Term, TermArg, term_vars  # term_vars re-exported
 from ...semmodels.registry import WHY3_MEMORY_V1
 from .parser import (
     BOOGIE_TARGET_PROFILE,
+    AssertStmt,
     BoogieModule,
     BoogieParseError,
+    BoogieType,
     FunctionDecl,
     ProcedureDecl,
+    Stmt,
     VarStmt,
+    WhileStmt,
     parse_module_tolerant,
 )
 from .vcgen import substitute, wp_procedure
@@ -98,17 +102,31 @@ def import_module(source: str, filename: str = "input.bpl") -> ImportResult:
     return result
 
 
+def _collect_local_types(stmts: list[Stmt], types: dict[str, BoogieType]) -> None:
+    for stmt in stmts:
+        if isinstance(stmt, VarStmt):
+            types[stmt.name] = stmt.type
+        elif isinstance(stmt, WhileStmt):
+            _collect_local_types(stmt.body, types)
+        elif isinstance(stmt, AssertStmt) and stmt.by_body:
+            _collect_local_types(stmt.by_body, types)
+
+
 def _lower_procedure(
     module: BoogieModule, proc: ProcedureDecl, source: str, filename: str
 ) -> ProcedureImport:
     fn_bodies: dict[str, FunctionDecl] = {f.name: f for f in module.functions if f.body is not None}
     fn_all = {f.name for f in module.functions}
 
-    def resolve_calls(term: Term) -> Term:
+    def resolve_calls(term: Term, visiting: frozenset[str] = frozenset()) -> Term:
         if term.op == "call" and term.args and isinstance(term.args[0], str):
             fname = term.args[0]
-            resolved = [resolve_calls(a) if isinstance(a, Term) else a for a in term.args[1:]]
+            resolved = [
+                resolve_calls(a, visiting) if isinstance(a, Term) else a for a in term.args[1:]
+            ]
             if fname in fn_bodies:
+                if fname in visiting:
+                    return Term(op="call", args=[fname, *resolved])
                 fn = fn_bodies[fname]
                 if len(resolved) != len(fn.params):
                     raise BoogieParseError(
@@ -122,7 +140,9 @@ def _lower_procedure(
                     for p, a in zip(fn.params, resolved, strict=True)
                     if isinstance(a, Term)
                 }
-                return substitute(fn.body, mapping) if fn.body is not None else term
+                if fn.body is None:
+                    return term
+                return resolve_calls(substitute(fn.body, mapping), visiting | {fname})
             if fname in fn_all:
                 raise BoogieParseError(
                     f"uninterpreted function {fname!r} has no definition body; "
@@ -133,17 +153,18 @@ def _lower_procedure(
             raise BoogieParseError(f"unknown function {fname!r} in expression", 0, "")
         new_args: list[TermArg] = []
         for a in term.args:
-            new_args.append(resolve_calls(a) if isinstance(a, Term) else a)
+            new_args.append(resolve_calls(a, visiting) if isinstance(a, Term) else a)
         return Term(op=term.op, args=new_args)
 
-    # Name -> Boogie sort, for seq/array disambiguation (already resolved at parse
-    # time) and for the sequent's var_sorts map consumed by the SMT encoder.
-    sorts: dict[str, str] = {v.name: v.type.sort for v in module.vars}
+    # Name -> BoogieType (and base sort name), for parameterized seq/array sorts,
+    # consts, nested locals, and the sequent's var_sorts map.
+    types: dict[str, BoogieType] = {c.name: c.type for c in module.consts}
+    for v in module.vars:
+        types[v.name] = v.type
     for p in proc.params + proc.returns:
-        sorts[p.name] = p.type.sort
-    for stmt in proc.body:
-        if isinstance(stmt, VarStmt):
-            sorts[stmt.name] = stmt.type.sort
+        types[p.name] = p.type
+    _collect_local_types(proc.body, types)
+    sorts: dict[str, str] = {name: bt.sort for name, bt in types.items()}
 
     requires = [resolve_calls(r) for r in proc.requires]
     ensures = [resolve_calls(e) for e in proc.ensures]
@@ -191,7 +212,9 @@ def _lower_procedure(
     obligations: list[Obligation] = []
     for wp in wp_procedure(proc, base_context, sorts, resolve_calls):
         obligations.append(
-            _make_obligation(spec_aid, program_aid, wp.context, wp.goal, sorts, theories, filename)
+            _make_obligation(
+                spec_aid, program_aid, wp.context, wp.goal, sorts, types, theories, filename
+            )
         )
     return ProcedureImport(name=proc.name, program=program, spec=spec, obligations=obligations)
 
@@ -202,6 +225,7 @@ def _make_obligation(
     context: list[Term],
     goal: Term,
     sorts: dict[str, str],
+    types: dict[str, BoogieType],
     theories: list[str],
     filename: str,
 ) -> Obligation:
@@ -210,9 +234,14 @@ def _make_obligation(
     var_sorts: dict[str, str] = {}
     for v in sorted(var_names):
         base = v[4:-1] if v.startswith("old(") and v.endswith(")") else v
-        sort = sorts.get(base)
-        if sort is not None:
-            var_sorts[v] = _SORT_SMT[sort]
+        root = base.split("!", 1)[0]
+        bt = types.get(base) or types.get(root)
+        if bt is not None:
+            var_sorts[v] = bt.smt_sort()
+        else:
+            sort = sorts.get(base)
+            if sort is not None:
+                var_sorts[v] = _SORT_SMT[sort]
     return Obligation(
         spec_ref=spec_aid,
         program_ref=program_aid,

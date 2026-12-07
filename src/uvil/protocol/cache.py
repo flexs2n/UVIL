@@ -34,7 +34,7 @@ from ..ledger.journal import _file_lock
 
 # Bump when the cache value shape or the reuse semantics change: old indexes
 # stop matching (fail-safe re-solve) rather than being misread.
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 _INDEX_VERSION = 1
 
