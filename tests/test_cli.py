@@ -213,3 +213,50 @@ def test_check_rejects_invalid_and_missing_targets(workspace: Path) -> None:
     bad_st.write_text("program UnknownDialect;\n", encoding="utf-8")
     res_st = runner.invoke(app, ["check", str(bad_st)])
     assert res_st.exit_code == 1
+
+
+def test_roots_ignores_tmp_staging_files(workspace: Path) -> None:
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    env_path, aid = write_artifact(workspace)
+    assert runner.invoke(app, ["put", str(env_path)]).exit_code == 0
+    # Simulate an abandoned .tmp- staging file inside objects/<prefix>/
+    shard = aid.rsplit(":", 1)[-1][:2]
+    tmp_obj = workspace / ".uvil" / "objects" / shard / ".tmp-abandoned"
+    tmp_obj.write_text("junk", encoding="utf-8")
+    res = runner.invoke(app, ["roots"])
+    assert res.exit_code == 0, res.output
+    # Should count only the single stored obligation, not .tmp-abandoned.
+    assert "│ 1 " in res.output or " 1 " in res.output
+
+
+def test_shadows_json_and_strict_flags(workspace: Path) -> None:
+    from uvil.artifacts import Specification
+    from uvil.artifacts.spec import Contracts, ShadowHypothesis
+    from uvil.artifacts.terms import const, t_ge, var
+
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    spec = Specification(
+        profile="uvil.boogie@1",
+        theories=["uvil.core.int@1"],
+        semantics_model="model:core.v1",
+        subject="vacuous",
+        contracts=Contracts(requires=[t_ge(var("x"), const(0))]),
+        shadows=[
+            ShadowHypothesis(name="forced", formula=t_ge(var("x"), const(0)), expect="refute")
+        ],
+    )
+    spec_path = workspace / "spec.json"
+    spec_path.write_text(
+        json.dumps(
+            {
+                "uvil_type": spec.uvil_type,
+                "schema_version": spec.schema_version,
+                "artifact": spec.model_dump(mode="json"),
+            }
+        ),
+        encoding="utf-8",
+    )
+    res = runner.invoke(app, ["shadows", str(spec_path), "--json", "--strict"])
+    assert res.exit_code == 1
+    payload = json.loads(res.output)
+    assert payload["ok"] is False

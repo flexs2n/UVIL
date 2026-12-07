@@ -192,6 +192,10 @@ class IsabelleBackend:
         digest = hashlib.sha256("\n".join(theorems).encode("utf-8")).hexdigest()[:8]
         return f"Uvil_Obligations_{digest}"
 
+    def replay(self, theory_content: str) -> tuple[bool, str | None, int]:
+        """Build standalone theory `theory_content` offline; returns (exit0, output, ms)."""
+        return self._run_build(theory_content)
+
     def _run_build(self, theory_content: str) -> tuple[bool, str | None, int]:
         """Run `isabelle build -D <dir>` on a one-theory session; returns
         (exit0, output, ms). The session dir carries a ROOT pinning the

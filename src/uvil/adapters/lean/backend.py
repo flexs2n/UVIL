@@ -179,6 +179,11 @@ class LeanBackend:
             native_output=None if exit0 else output,
         )
 
+    def replay(self, content: str) -> tuple[bool, str | None]:
+        """Compile standalone proof `content` offline; returns (exit0, output)."""
+        exit0, output, _elapsed_ms = self._run_lean(content, "attest")
+        return exit0, output
+
     def _run_lean(self, content: str, tag: str) -> tuple[bool, str | None, int]:
         """Compile `content` as one .lean file; returns (exit0, output, ms)."""
         with tempfile.NamedTemporaryFile(
