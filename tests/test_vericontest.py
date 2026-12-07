@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from uvil.adapters.verus.importer import import_verus
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -201,3 +203,21 @@ fn ok(x: i32)
     assert res_ok.ok
     (proc,) = res_ok.procedures.values()
     assert proc.obligations[0].sequent.var_sorts.get("x") == "Int"
+
+
+def test_verus_verify_rejects_mismatched_version(tmp_path: Path) -> None:
+    import sys
+
+    from uvil.adapters.verus.importer import VerusVersionMismatch, verus_verify
+
+    if sys.platform == "win32":
+        bad = tmp_path / "bad-verus.cmd"
+        bad.write_text("@echo off\r\necho Verus 0.0.0-wrong (00000000)\r\n", encoding="utf-8")
+    else:
+        bad = tmp_path / "bad-verus.sh"
+        bad.write_text('#!/bin/sh\necho "Verus 0.0.0-wrong (00000000)"\n', encoding="utf-8")
+        bad.chmod(0o755)
+    sample = tmp_path / "s.rs"
+    sample.write_text("verus! {}\n", encoding="utf-8")
+    with pytest.raises(VerusVersionMismatch):
+        verus_verify(str(bad), sample)

@@ -323,3 +323,19 @@ spec {
     assert obl.sequent.var_sorts.get("b") in (None, "Bool")
     checked = run_check([obl])
     assert [o.status for o in checked.obligations] == ["discharged"]
+
+
+def test_strata_verify_rejects_mismatched_version(tmp_path: Path) -> None:
+    from uvil.adapters.strata.importer import StrataVersionMismatch, strata_verify
+
+    if sys.platform == "win32":
+        bad = tmp_path / "bad-strata.cmd"
+        bad.write_text("@echo off\r\necho Strata-CLI commit deadbeef0000\r\n", encoding="utf-8")
+    else:
+        bad = tmp_path / "bad-strata.sh"
+        bad.write_text('#!/bin/sh\necho "Strata-CLI commit deadbeef0000"\n', encoding="utf-8")
+        bad.chmod(0o755)
+    sample = tmp_path / "s.st"
+    sample.write_text("program Core;\n", encoding="utf-8")
+    with pytest.raises(StrataVersionMismatch):
+        strata_verify(str(bad), sample)

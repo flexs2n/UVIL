@@ -63,7 +63,7 @@ import time
 from dataclasses import dataclass, field
 
 from ...artifacts import sha256_hex
-from .backend import TOOLCHAIN_ID, LeanVerdict, kernel_hash
+from .backend import TOOLCHAIN_ID, LeanBackend, LeanVerdict, kernel_hash
 
 PANTOGRAPH_ENV_VAR = "UVIL_PANTOGRAPH"
 
@@ -428,7 +428,9 @@ class PantographSession:
 class LeanSessionPool:
     """A pool of persistent REPL sessions for warm checking."""
 
-    def __init__(self, binary: str | None = None, size: int = 1) -> None:
+    def __init__(
+        self, binary: str | None = None, size: int = 1, verify_toolchain: bool | None = None
+    ) -> None:
         resolved = binary or os.environ.get(PANTOGRAPH_ENV_VAR)
         if not resolved:
             raise PantographNotInstalled(
@@ -437,6 +439,11 @@ class LeanSessionPool:
             )
         if size < 1:
             raise ValueError("pool size must be >= 1")
+        should_verify = (
+            (not str(resolved).endswith(".py")) if verify_toolchain is None else verify_toolchain
+        )
+        if should_verify:
+            LeanBackend()
         self._command = session_command(resolved)
         self._sessions: list[PantographSession] = []
         self._lock = threading.Lock()

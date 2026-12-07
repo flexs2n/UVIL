@@ -738,6 +738,10 @@ def _lower_procedure(
 VERUS_ENV_VAR = "UVIL_VERUS"
 
 
+class VerusVersionMismatch(RuntimeError):
+    """A present-but-unpinned Verus binary (fail loud, ADR 0002)."""
+
+
 def find_verus() -> str | None:
     """The pinned Verus binary, or None when absent (skip-if-absent)."""
     override = os.environ.get(VERUS_ENV_VAR)
@@ -747,6 +751,29 @@ def find_verus() -> str | None:
     return found
 
 
+def verify_verus_version(executable: str, timeout_s: float = 15) -> str:
+    """Verify the Verus binary matches `PINNED_VERUS_TAG` or `PINNED_VERUS_COMMIT[:8]`."""
+    proc = subprocess.run(
+        [executable, "--version"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=timeout_s,
+    )
+    out = (proc.stdout + proc.stderr).strip()
+    short_tag = PINNED_VERUS_TAG.removeprefix("release/")
+    if proc.returncode != 0 or (
+        PINNED_VERUS_COMMIT[:8] not in out and short_tag not in out and PINNED_VERUS_TAG not in out
+    ):
+        raise VerusVersionMismatch(
+            f"Verus binary {executable!r} does not match pin {PINNED_VERUS_TAG!r} "
+            f"({PINNED_VERUS_COMMIT[:8]}) (got: {out[:200]!r})"
+        )
+    return out
+
+
 @dataclass
 class VerusRunResult:
     filename: str
@@ -754,12 +781,16 @@ class VerusRunResult:
     raw_output: str
 
 
-def verus_verify(executable: str, file: Path, timeout_s: float = 300) -> VerusRunResult:
+def verus_verify(
+    executable: str, file: Path, timeout_s: float = 300, *, check_version: bool = True
+) -> VerusRunResult:
     """Run the pinned native Verus on one artifact; the output is consumed
     VERBATIM only (discovery-first discipline - the per-goal `✅/error` lines
     and the `verification results::` summary are recorded, never interpreted
     into UVIL verdicts). Decoded as UTF-8 with replacement (the strata
     precedent: platform-codepage decoding loses the capture entirely)."""
+    if check_version:
+        verify_verus_version(executable)
     proc = subprocess.run(
         [executable, str(file)],
         capture_output=True,

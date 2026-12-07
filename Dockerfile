@@ -26,12 +26,12 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL \
 
 # Pin ESBMC v8.5 release (Linux x86_64)
 ARG TARGETARCH
-ARG ESBMC_SHA256=""
+ARG ESBMC_SHA256="6ca6ea531ce680924145fd3058fc3a22a8485153dea0ccd7e4a213cf59da230a"
 RUN if [ "$TARGETARCH" = "amd64" ] || [ "$(uname -m)" = "x86_64" ]; then \
       mkdir -p /opt/esbmc && \
       curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/esbmc.zip \
-        https://github.com/esbmc/esbmc/releases/download/v8.5/ESBMC-Linux-x86_64.zip && \
-      if [ -n "$ESBMC_SHA256" ]; then echo "${ESBMC_SHA256}  /tmp/esbmc.zip" | sha256sum -c -; fi && \
+        https://github.com/esbmc/esbmc/releases/download/v8.5/esbmc-linux.zip && \
+      echo "${ESBMC_SHA256}  /tmp/esbmc.zip" | sha256sum -c - && \
       unzip -q /tmp/esbmc.zip -d /opt/esbmc && \
       rm -f /tmp/esbmc.zip; \
     fi

@@ -361,3 +361,19 @@ def test_live_pantograph_sorry_gate(live_toolchain_path: None) -> None:
         pool.close()
     assert verdict.status == "failed"
     assert "sorry" in (verdict.native_output or "")
+
+
+def test_pool_verifies_toolchain_when_enabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from uvil.adapters.lean.backend import LeanVersionMismatch
+
+    fake_bin = tmp_path / "pantograph-repl"
+    fake_bin.write_text("", encoding="utf-8")
+
+    def bad_lean() -> object:
+        raise LeanVersionMismatch("leanprover/lean4:v4.33.1", "leanprover/lean4:v4.0.0")
+
+    monkeypatch.setattr("uvil.adapters.lean.pool.LeanBackend", bad_lean)
+    with pytest.raises(LeanVersionMismatch):
+        LeanSessionPool(binary=str(fake_bin), verify_toolchain=True)

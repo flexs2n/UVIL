@@ -610,18 +610,47 @@ class StrataVerifyResult:
     raw_output: str
 
 
+class StrataVersionMismatch(RuntimeError):
+    """A present-but-unpinned Strata-CLI binary (fail loud, ADR 0002)."""
+
+
 def find_strata() -> str | None:
     """The pinned Strata-CLI binary, or None when absent (skip-if-absent)."""
     return os.environ.get(STRATA_ENV_VAR)
 
 
-def strata_verify(executable: str, file: Path, timeout_s: float = 120) -> StrataVerifyResult:
+def verify_strata_version(executable: str, timeout_s: float = 15) -> str:
+    """Verify the Strata-CLI binary matches `PINNED_STRATA_COMMIT[:12]`."""
+    proc = subprocess.run(
+        [executable, "--version"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=timeout_s,
+    )
+    out = (proc.stdout + proc.stderr).strip()
+    expected_prefix = PINNED_STRATA_COMMIT[:12]
+    if proc.returncode != 0 or expected_prefix not in out:
+        raise StrataVersionMismatch(
+            f"Strata binary {executable!r} does not match pinned commit {expected_prefix!r} "
+            f"(got: {out[:200]!r})"
+        )
+    return out
+
+
+def strata_verify(
+    executable: str, file: Path, timeout_s: float = 120, *, check_version: bool = True
+) -> StrataVerifyResult:
     """Run `strata verify` on one artifact; the output is consumed VERBATIM
     only - never screen-scraped into verdicts (discovery-first discipline).
     Decoded as UTF-8 with replacement (live discovery, 2026-09-11: the pinned
     CLI emits UTF-8 symbols on Windows consoles that default to the ANSI
     codepage; strict cp1252 decoding raises inside the reader thread and
     loses the captured output entirely)."""
+    if check_version:
+        verify_strata_version(executable)
     proc = subprocess.run(
         [executable, "verify", str(file)],
         capture_output=True,

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security & Soundness
+
+- **R2 invariant strength probe (`uvil.adapters.smt.strength`)**: Probing dropped/weakened loop invariants now excludes `source.contracts.invariants` from the invariant-probe premise so dropped invariants fail loud as `lossy`.
+- **Bounded C loop unrolling (`uvil.adapters.esbmc.import_c`)**: `_iteration_count` now accounts for loop `step`, rejects zero/diverging step directions, and rejects empty or trailing-statement C files.
+- **Strata & Verus forward propagation**: Strata eagerly substitutes bindings into RHS and at each `assert` program point while tracking local `var` sorts; Verus substitutes final bindings into `ensures` clauses and populates `Contracts(ensures=...)`.
+- **Boogie VCG / lowering & cache identity (`uvil.store.identity`)**: Added exit WP obligations for Boogie `ensures`, `free ensures`, safe `old(...)` resolution, `real` sort propagation, acyclic chained function calls, and full `(var_sorts, theories, target_profile)` inclusion in `obligation_identity` (with `PROTOCOL_VERSION = 2`).
+- **Trust & injection hardening**: Replaced regex blocklist in `uvil.adapters.lean.beq` with a strict expression allowlist lexer, verified ledger integrity inside `classify_state()`, validated `status == "discharged"` in `VerdictCache.get()`, isolated provider API keys in `examples/agent_loop/agent.py`, and fixed `shutil.rmtree(upstream)` in `tools/fetch_vericontest.py`.
+- **Schema & registry integrity**: Froze nested artifact submodels with `ConfigDict(frozen=True)` (preserving all ADR 0001 frozen JSON schemas), aligned `terms.CORE_SORTS` / `_SMT_OPS` with `theories.DEFAULT_REGISTRY`, and enforced `semantics_model`/`theories` validation at CLI and checker boundaries.
+
+### Added
+
+- **Multi-format CLI dispatch & direct SMT-LIB2 ingestion**: `uvil check`, `check-lean`, and `check-isabelle` now accept `.bpl`, `.dfy`, `.st`, `.rs`, `.c`, `.smt2`, envelope/raw `.json` artifacts, and `uvil:obligation@...` CAS IDs directly (plus `uvil import-smt2`).
+- **Load-bearing `encode_lia` wiring**: Integer LIA subterms in `adapters/lean/encode.py` and `adapters/smt/encode.py` now route through `uvil.translate.encode_lia` (the Python mirror of `lean/UVIL/Core.lean`).
+
+### Fixed & Changed
+
+- **Backend & parser edge cases**: Fixed SMT negative/rational counterexample parsing (`(- k)`, `(/ a b)`), finite/negative SMT-LIB2 term rendering, `roundtrip_validate` Z3Exception catching, `Cvc5Backend` verdict prioritization, `IsabelleBackend` timeout classification, Lean keyword rejection, Verus unary `-true` / comment brace handling, and `PantographSession` stderr draining, thread locking, and toolchain pin checking.
+- **Architecture, CI & packaging**: Split `cli/main.py` into focused command submodules, extracted `util/lock.py` and `adapters/_common.py`, decoupled `adapters/smt/strength.py` from `check/core.py`, optimized `Ledger.append()` ($O(1)$ tail read) and batch cache flushes, made `merkle_root` set-idempotent, hardened `Dockerfile` and per-job `release.yml` permissions, expanded `[tool.coverage.report]` across full `src/uvil`, and expanded `tools/mutation_check.py`.
+
 ## [0.2.0] - 2026-12-05
 
 ### Security & Soundness
