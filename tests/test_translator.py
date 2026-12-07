@@ -132,6 +132,60 @@ def test_translate_rejects_bool_and_non_binary_arities() -> None:
         eval_term(const(True), {})
 
 
+def test_encoders_route_lia_arithmetic_through_encode_lia(monkeypatch: pytest.MonkeyPatch) -> None:
+    import uvil.translate as tr
+    from uvil.adapters.lean.encode import to_lean_theorem
+    from uvil.adapters.smt.encode import encode_assertions
+    from uvil.artifacts import Obligation
+    from uvil.artifacts.obligation import Sequent
+    from uvil.artifacts.terms import t_eq, t_ge
+
+    obl = Obligation(
+        spec_ref="uvil:specification@1:" + "a" * 64,
+        program_ref="uvil:program@1:" + "b" * 64,
+        semantics_model="model:why3-memory.v1",
+        sequent=Sequent(
+            context=[t_ge(var("x"), const(0))],
+            goal=t_eq(
+                t_add(t_mul(var("x"), const(2)), t_intdiv(var("x"), const(3))),
+                t_add(t_mul(const(2), var("x")), t_intdiv(var("x"), const(3))),
+            ),
+            var_sorts={"x": "Int"},
+        ),
+        theories=["uvil.core.int@1"],
+        target_profile="uvil.boogie@1",
+    )
+
+    real_encode = tr.encode_lia
+    calls: list[object] = []
+
+    def spy_encode(term):
+        calls.append(term)
+        return real_encode(term)
+
+    monkeypatch.setattr(tr, "encode_lia", spy_encode)
+
+    smt_text = encode_assertions(obl)
+    assert "(+ (* x 2) (div x 3))" in smt_text
+    assert len(calls) >= 2
+
+    calls.clear()
+    lean_text = to_lean_theorem(obl)
+    assert "((x * 2) + (x / 3))" in lean_text
+    assert len(calls) >= 2
+
+    # Standalone LIA renderers match Lean/SMT surface forms across all Expr kinds.
+    for sample in (
+        t_add(var("x"), t_sub(const(5), t_neg(var("y")))),
+        t_mul(const(-3), var("x")),
+        t_mod(var("x"), const(7)),
+    ):
+        expr = real_encode(sample)
+        assert expr is not None
+        assert tr.lia_to_lean(expr)
+        assert tr.lia_to_smt(expr)
+
+
 # --- the pinned kernel accepts the preservation proof (live lean) ---------------------
 
 

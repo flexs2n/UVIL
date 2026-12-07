@@ -18,10 +18,11 @@ The LIA subset mirrors the Lean `encodeLia` exactly:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .artifacts import Term
-from .artifacts.terms import term_vars
+from .artifacts.terms import _render_const, term_vars
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,113 @@ def eval_term(term: Term, env: Env) -> int:
         "intdiv": lambda: a // b,
         "mod": lambda: a % b,
     }[term.op]()
+
+
+def _src_child(source_term: Term | None, idx: int) -> Term | None:
+    if source_term is None or idx >= len(source_term.args):
+        return None
+    child = source_term.args[idx]
+    return child if isinstance(child, Term) else None
+
+
+def _mul_const_second(source_term: Term | None) -> bool:
+    if source_term is None or source_term.op != "mul" or len(source_term.args) != 2:
+        return False
+    a, b = source_term.args
+    return isinstance(a, Term) and isinstance(b, Term) and not _is_int_const(a) and _is_int_const(b)
+
+
+def lia_to_lean(
+    expr: Expr,
+    ident_fn: Callable[[str], str] | None = None,
+    *,
+    source_term: Term | None = None,
+) -> str:
+    """Render a verified `encode_lia` `Expr` into Lean 4 syntax."""
+    if expr.kind == "var":
+        assert expr.name is not None
+        return ident_fn(expr.name) if ident_fn is not None else expr.name
+    if expr.kind == "const":
+        assert expr.c is not None
+        return f"({expr.c})" if expr.c < 0 else str(expr.c)
+    if expr.kind == "sub":
+        assert expr.a is not None and expr.b is not None
+        if source_term is not None and source_term.op == "neg":
+            inner = lia_to_lean(expr.b, ident_fn, source_term=_src_child(source_term, 0))
+            return f"(-{inner})"
+        left = lia_to_lean(expr.a, ident_fn, source_term=_src_child(source_term, 0))
+        right = lia_to_lean(expr.b, ident_fn, source_term=_src_child(source_term, 1))
+        return f"({left} - {right})"
+    if expr.kind == "add":
+        assert expr.a is not None and expr.b is not None
+        left = lia_to_lean(expr.a, ident_fn, source_term=_src_child(source_term, 0))
+        right = lia_to_lean(expr.b, ident_fn, source_term=_src_child(source_term, 1))
+        return f"({left} + {right})"
+    if expr.kind == "mulLit":
+        assert expr.c is not None and expr.a is not None
+        const_s = f"({expr.c})" if expr.c < 0 else str(expr.c)
+        if _mul_const_second(source_term):
+            operand_s = lia_to_lean(expr.a, ident_fn, source_term=_src_child(source_term, 0))
+            return f"({operand_s} * {const_s})"
+        operand_src = (
+            _src_child(source_term, 1)
+            if source_term is not None and source_term.op == "mul"
+            else None
+        )
+        operand_s = lia_to_lean(expr.a, ident_fn, source_term=operand_src)
+        return f"({const_s} * {operand_s})"
+    if expr.kind in ("divConst", "modConst"):
+        assert expr.c is not None and expr.a is not None
+        sym = "/" if expr.kind == "divConst" else "%"
+        left = lia_to_lean(expr.a, ident_fn, source_term=_src_child(source_term, 0))
+        return f"({left} {sym} {expr.c})"
+    raise ValueError(f"unknown expr kind {expr.kind!r}")
+
+
+def lia_to_smt(
+    expr: Expr,
+    *,
+    source_term: Term | None = None,
+) -> str:
+    """Render a verified `encode_lia` `Expr` into SMT-LIB v2 syntax."""
+    if expr.kind == "var":
+        assert expr.name is not None
+        return expr.name
+    if expr.kind == "const":
+        assert expr.c is not None
+        return _render_const(expr.c)
+    if expr.kind == "sub":
+        assert expr.a is not None and expr.b is not None
+        if source_term is not None and source_term.op == "neg":
+            inner = lia_to_smt(expr.b, source_term=_src_child(source_term, 0))
+            return f"(- {inner})"
+        left = lia_to_smt(expr.a, source_term=_src_child(source_term, 0))
+        right = lia_to_smt(expr.b, source_term=_src_child(source_term, 1))
+        return f"(- {left} {right})"
+    if expr.kind == "add":
+        assert expr.a is not None and expr.b is not None
+        left = lia_to_smt(expr.a, source_term=_src_child(source_term, 0))
+        right = lia_to_smt(expr.b, source_term=_src_child(source_term, 1))
+        return f"(+ {left} {right})"
+    if expr.kind == "mulLit":
+        assert expr.c is not None and expr.a is not None
+        const_s = _render_const(expr.c)
+        if _mul_const_second(source_term):
+            operand_s = lia_to_smt(expr.a, source_term=_src_child(source_term, 0))
+            return f"(* {operand_s} {const_s})"
+        operand_src = (
+            _src_child(source_term, 1)
+            if source_term is not None and source_term.op == "mul"
+            else None
+        )
+        operand_s = lia_to_smt(expr.a, source_term=operand_src)
+        return f"(* {const_s} {operand_s})"
+    if expr.kind in ("divConst", "modConst"):
+        assert expr.c is not None and expr.a is not None
+        sym = "div" if expr.kind == "divConst" else "mod"
+        left = lia_to_smt(expr.a, source_term=_src_child(source_term, 0))
+        return f"({sym} {left} {expr.c})"
+    raise ValueError(f"unknown expr kind {expr.kind!r}")
 
 
 # --- s-expression data format (consumed by uvil-translate-prove) --------------------

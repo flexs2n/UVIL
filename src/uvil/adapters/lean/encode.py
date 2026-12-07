@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 
+from ... import translate
 from ...artifacts import Obligation, artifact_id
 from ...artifacts.terms import Term, term_vars, to_smt
 from .._common import havoc_rename_map, pin_constants
@@ -190,6 +191,16 @@ class _Encoder:
     def _arith(self, t: Term) -> tuple[str, str]:
         op = t.op
         args = t.args
+        names = term_vars(t)
+        if (
+            op in ("add", "sub", "mul", "neg", "intdiv", "mod")
+            and all(self.sort_of(n) == _INT for n in names)
+            and (lia := translate.encode_lia(t)) is not None
+        ):
+            return (
+                translate.lia_to_lean(lia, ident_fn=lambda n: self.ident(n, t), source_term=t),
+                _INT,
+            )
         if op == "neg":
             if len(args) != 1 or not isinstance(args[0], Term):
                 raise _unsupported("neg requires one operand", t)
