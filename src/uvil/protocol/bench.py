@@ -191,7 +191,10 @@ def run_benchmark(
         scenario = scenarios[name]
         source = (corpus_dir / scenario.file).read_text(encoding="utf-8")
         imported = import_module(source, scenario.file)
-        assert imported.ok, f"{name}: baseline scenario failed to import"
+        if not imported.ok:
+            raise RuntimeError(
+                f"{name}: baseline scenario failed to import: {imported.diagnostics}"
+            )
 
         # baseline run primes the cache
         baseline = [o for p in imported.procedures.values() for o in p.obligations]
@@ -199,7 +202,8 @@ def run_benchmark(
 
         churned, expected, ref_to_proc = _churn_scenario(scenario, imported.procedures)
         measured = check_incremental(churned, store, ledger, backend=backend, timeout_ms=timeout_ms)
-        assert measured.result.run is not None
+        if measured.result.run is None:
+            raise RuntimeError(f"{name}: incremental check produced no Run")
         statuses = {v.obligation_ref: v.status for v in measured.result.run.verdicts}
         outcome = ScenarioOutcome(scenario=name, family=scenario.family, expected=expected)
         outcome.reused = [ref_to_proc[ref] for ref in measured.reused]
@@ -234,16 +238,20 @@ def _metrics(outcomes: list[ScenarioOutcome]) -> dict[str, float | int]:
             else:
                 churn_total += 1
                 churn_reused += hit
-        if o.matches_expected:
-            fidelity_matching += len(o.expected)
+        for proc, want in o.expected.items():
+            got = "reused" if proc in o.reused else "recomputed"
+            if got == want and (want != "reused" or o.verdicts.get(proc) == "discharged"):
+                fidelity_matching += 1
     return {
         "scenarios": len(outcomes),
         "obligations": total,
         "reused": reused,
         "recomputed": total - reused,
         "cache_hit_rate": reused / total if total else 0.0,
-        "no_op_hit_rate": control_reused / control_total if control_total else 1.0,
-        "churn_survival": churn_reused / churn_total if churn_total else 1.0,
+        "no_op_hit_rate": control_reused / control_total
+        if control_total
+        else (1.0 if total else 0.0),
+        "churn_survival": churn_reused / churn_total if churn_total else (1.0 if total else 0.0),
         "fidelity": fidelity_matching / total if total else 0.0,
         "downgrade_rate": downgraded / total if total else 0.0,
         "cache_hit_target": CACHE_HIT_TARGET,

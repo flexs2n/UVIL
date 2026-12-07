@@ -40,6 +40,53 @@ TARGET_KIND = "lean4-theorem"
 
 _VALID_LEAN_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
 _HAVOC_IDENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_']*)!(\d+)$")
+_LEAN_RESERVED = frozenset(
+    {
+        "in",
+        "let",
+        "fun",
+        "match",
+        "do",
+        "by",
+        "where",
+        "end",
+        "with",
+        "then",
+        "else",
+        "if",
+        "theorem",
+        "lemma",
+        "def",
+        "axiom",
+        "sorry",
+        "admit",
+        "opaque",
+        "structure",
+        "inductive",
+        "class",
+        "instance",
+        "namespace",
+        "section",
+        "open",
+        "variable",
+        "import",
+        "universe",
+        "true",
+        "false",
+        "Prop",
+        "Type",
+        "Sort",
+        "Int",
+        "Bool",
+        "forall",
+        "exists",
+        "have",
+        "show",
+        "from",
+        "calc",
+        "return",
+    }
+)
 
 # var_sorts values that have a Lean rendering (SMT sort string -> Lean type).
 _LEAN_SORTS = {"Int": "Int", "Bool": "Bool"}
@@ -88,7 +135,7 @@ class _Encoder:
 
     def ident(self, name: str, frag: Term) -> str:
         rendered = self._rename.get(name, name)
-        if not _VALID_LEAN_IDENT.match(rendered):
+        if not _VALID_LEAN_IDENT.match(rendered) or rendered in _LEAN_RESERVED:
             raise _unsupported(f"variable name {name!r} is not a valid Lean identifier", frag)
         return rendered
 

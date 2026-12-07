@@ -42,6 +42,16 @@ def core_lean_path(core_path: Path | None = None) -> Path:
     return resolve_lean_resource(here.parents[3] / "lean" / "UVIL" / "Core.lean", "Core.lean")
 
 
+def read_core_lean(core_path: Path | None = None) -> str:
+    """Read `Core.lean` safely within `open_lean_resource` lifetime."""
+    if core_path is not None:
+        return core_path.read_text(encoding="utf-8")
+    from ..lean_sources import read_lean_resource
+
+    here = Path(__file__).resolve()
+    return read_lean_resource(here.parents[3] / "lean" / "UVIL" / "Core.lean", "Core.lean")
+
+
 def translator_kernel_hash(core_text: str) -> str:
     """sha256(Core.lean bytes + toolchain id) - the recorded attestation
     (same discipline as the Lean proof files)."""
@@ -56,8 +66,7 @@ def translator_evidence(store: ContentStore, ledger: Ledger, core_path: Path | N
     Raises `LeanNotInstalled` when elan is absent (skip-if-absent) and a hard
     error when the pinned kernel REJECTS the file (a failing preservation
     proof is never recorded as evidence - fail loud, R1)."""
-    path = core_lean_path(core_path)
-    core_text = path.read_text(encoding="utf-8")
+    core_text = read_core_lean(core_path)
     backend = LeanBackend()
     verdict = backend.check_batch([core_text])[0]
     if verdict.status != "attested":

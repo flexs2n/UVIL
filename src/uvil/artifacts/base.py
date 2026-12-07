@@ -64,7 +64,16 @@ def parse_artifact(data: CanonicalData, expected_type: str | None = None) -> Art
         raise ValueError("artifact envelope requires a string 'uvil_type'")
     if expected_type is not None and uvil_type != expected_type:
         raise ValueError(f"expected artifact type {expected_type!r}, got {uvil_type!r}")
+    cls = get_artifact_class(uvil_type)
+    expected_version = cls.schema_version
+    if "schema_version" in data:
+        envelope_ver = data.get("schema_version")
+        if envelope_ver != expected_version:
+            raise ValueError(
+                f"expected schema_version {expected_version!r} for {uvil_type!r}, "
+                f"got {envelope_ver!r}"
+            )
     payload = data.get("artifact")
     if not isinstance(payload, dict):
         raise ValueError("artifact envelope requires an object 'artifact'")
-    return get_artifact_class(uvil_type).model_validate(payload)
+    return cls.model_validate(payload)

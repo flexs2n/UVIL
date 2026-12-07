@@ -173,3 +173,31 @@ fn bad(x: i32)
     assert len(proc.spec.contracts.ensures) == 1
     checked = check(res.obligations)
     assert [o.status for o in checked.obligations] == ["refuted"]
+
+
+def test_verus_rejects_negated_bool_and_handles_braces_in_comments() -> None:
+    bad_neg = """verus! {
+fn f(b: bool)
+    requires -true == 0,
+{}
+}
+"""
+    res_neg = import_verus(bad_neg, "bad_neg.rs")
+    assert not res_neg.ok
+
+    valid_comments = """verus! {
+// ignore unbalanced brace: { and "string }"
+/* block { comment } { */
+fn ok(x: i32)
+    requires x >= 0,
+    ensures x >= 0,
+{
+    let flag = x < 10;
+    assert(flag || x >= 10);
+}
+}
+"""
+    res_ok = import_verus(valid_comments, "comments.rs")
+    assert res_ok.ok
+    (proc,) = res_ok.procedures.values()
+    assert proc.obligations[0].sequent.var_sorts.get("x") == "Int"

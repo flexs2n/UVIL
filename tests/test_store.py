@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -203,3 +205,36 @@ def test_obligation_hash_injective_enough(a: int, b: int) -> None:
         sequent=make_obligation().sequent,
     )
     assert (i1 == i2) == (a == b)
+
+
+def test_merkle_odd_leaf_does_not_collide_with_duplicate() -> None:
+    a, b, c = "a" * 64, "b" * 64, "c" * 64
+    assert merkle_root([a, b, c]) != merkle_root([a, b, c, c])
+    root = merkle_root([a, b, c])
+    for target in (a, b, c):
+        assert merkle_verify(target, root, merkle_branches([a, b, c], target))
+
+
+def test_parse_artifact_validates_schema_version() -> None:
+    from uvil.artifacts import parse_artifact
+
+    obl = make_obligation()
+    with pytest.raises(ValueError, match="schema_version"):
+        parse_artifact(
+            {
+                "uvil_type": "obligation",
+                "schema_version": "99",
+                "artifact": obl.model_dump(mode="json"),
+            }
+        )
+
+
+def test_ledger_append_tail_read_matches_full_chain(tmp_path: Path) -> None:
+    from uvil.ledger import Ledger
+
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    for idx in range(60):
+        entry = ledger.append([f"uvil:obligation@1:{idx:064x}"], guarantee_class="G0")
+        assert entry.seq == idx + 1
+    assert len(ledger.entries()) == 60
+    assert ledger.verify() == []

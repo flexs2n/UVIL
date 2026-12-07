@@ -121,6 +121,17 @@ def test_sexpr_format_round_trip_shape() -> None:
     assert fixture_line(term, env).startswith(text + " | ")
 
 
+def test_translate_rejects_bool_and_non_binary_arities() -> None:
+    from uvil.artifacts import Term
+
+    n_ary_add = Term(op="add", args=[var("x"), const(1), const(2)])
+    assert encode_lia(n_ary_add) is None
+    with pytest.raises(ValueError, match="2 Term operands"):
+        eval_term(n_ary_add, {"x": 1})
+    with pytest.raises(ValueError, match="Int constant"):
+        eval_term(const(True), {})
+
+
 # --- the pinned kernel accepts the preservation proof (live lean) ---------------------
 
 

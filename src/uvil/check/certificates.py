@@ -155,6 +155,16 @@ def certificates_lean_path() -> Path:
     )
 
 
+def read_certificates_lean() -> str:
+    """Read `Certificates.lean` safely within `open_lean_resource` lifetime."""
+    from ..lean_sources import read_lean_resource
+
+    here = Path(__file__).resolve()
+    return read_lean_resource(
+        here.parents[3] / "lean" / "UVIL" / "Certificates.lean", "Certificates.lean"
+    )
+
+
 def render_lean_check(cert: GuaranteeCert) -> str:
     """The standalone .lean file that kernel-checks one certificate: the
     verifier module + the concrete instance + a `decide`-closed theorem.
@@ -179,7 +189,7 @@ def render_lean_check(cert: GuaranteeCert) -> str:
         for o in cert.obligations
     )
     return (
-        certificates_lean_path().read_text(encoding="utf-8")
+        read_certificates_lean()
         + "\nopen Uvil\n\n"
         + "-- decide's evaluation recurses over the obligation list; the default\n"
         + "-- recursion depth caps out around ~400 entries (X18's 591-obligation\n"

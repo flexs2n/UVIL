@@ -113,6 +113,38 @@ class Ledger:
                 raise ValueError(f"malformed ledger entry at line {i + 1}: {e}") from e
         return out
 
+    def _read_last_entry(self) -> LedgerEntry | None:
+        if not self.path.exists():
+            return None
+        size = self.path.stat().st_size
+        if size == 0:
+            return None
+        with self.path.open("rb") as f:
+            chunk_size = min(size, 4096)
+            offset = size - chunk_size
+            buf = b""
+            while True:
+                f.seek(offset)
+                buf = f.read(chunk_size) + buf
+                stripped = buf.rstrip(b"\r\n ")
+                if not stripped:
+                    if offset == 0:
+                        return None
+                elif b"\n" in stripped:
+                    last_line = stripped.rsplit(b"\n", 1)[-1]
+                    try:
+                        return LedgerEntry.model_validate(json.loads(last_line.decode("utf-8")))
+                    except Exception as e:
+                        raise ValueError(f"malformed trailing ledger entry: {e}") from e
+                elif offset == 0:
+                    try:
+                        return LedgerEntry.model_validate(json.loads(stripped.decode("utf-8")))
+                    except Exception as e:
+                        raise ValueError(f"malformed trailing ledger entry: {e}") from e
+                next_offset = max(0, offset - 4096)
+                chunk_size = offset - next_offset
+                offset = next_offset
+
     def append(
         self,
         artifact_refs: list[str],
@@ -128,9 +160,9 @@ class Ledger:
         if not artifact_refs:
             raise ValueError("ledger entries must reference at least one artifact")
         with _file_lock(self.path.with_suffix(self.path.suffix + ".lock")):
-            existing = self.entries()
-            prev_hash = existing[-1].entry_hash if existing else None
-            seq = len(existing) + 1
+            last = self._read_last_entry()
+            prev_hash = last.entry_hash if last is not None else None
+            seq = (last.seq + 1) if last is not None else 1
             ts = ts or datetime.now(UTC).isoformat()
             entry_hash = compute_entry_hash(
                 seq, ts, artifact_refs, guarantee_class, attestation, signature, prev_hash

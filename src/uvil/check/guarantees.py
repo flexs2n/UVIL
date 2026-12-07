@@ -83,7 +83,7 @@ from ..artifacts import (
 )
 from ..ledger import Attestation, Ledger
 from ..store import ContentStore
-from .translator import CORE_TARGET_KIND, core_lean_path, translator_kernel_hash
+from .translator import CORE_TARGET_KIND, read_core_lean, translator_kernel_hash
 
 CLASSIFIER_VERSION = "1"
 
@@ -390,7 +390,7 @@ def classify_state(
     if defects:
         raise ValueError("refusing to classify tampered/corrupted ledger: " + "; ".join(defects))
     ev = _collect(store, ledger)
-    core_text = core_lean_path(core_path).read_text(encoding="utf-8")
+    core_text = read_core_lean(core_path)
     d1_live = translator_kernel_hash(core_text) in ev.d1_digests
     manifest = frozenset(manifest_refs) if manifest_refs is not None else None
 

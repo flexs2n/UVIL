@@ -258,10 +258,16 @@ class _ExprParser:
             self.next()
             return Term(op="not", args=[self._unary()])
         if self.at_punct("-"):
-            self.next()
+            tok = self.next()
             inner = self._unary()
-            if inner.op == "const" and isinstance(inner.args[0], int):
-                return Term(op="const", args=[-inner.args[0]])
+            if inner.op == "const":
+                val = inner.args[0]
+                if isinstance(val, bool):
+                    raise VerusImportError(
+                        "parse", "cannot unary-negate boolean literal", tok.line_no, tok.line_text
+                    )
+                if isinstance(val, int):
+                    return Term(op="const", args=[-val])
             return Term(op="neg", args=[inner])
         return self._primary()
 
@@ -320,10 +326,42 @@ def _find_verus_blocks(source: str) -> list[tuple[int, int]]:
             break
         depth = 1
         m = k + 1
+        block_comment = 0
         while m < len(source) and depth:
-            if source[m] == "{":
+            ch = source[m]
+            nxt = source[m + 1] if m + 1 < len(source) else ""
+            if block_comment:
+                if ch == "/" and nxt == "*":
+                    block_comment += 1
+                    m += 2
+                elif ch == "*" and nxt == "/":
+                    block_comment -= 1
+                    m += 2
+                else:
+                    m += 1
+                continue
+            if ch == "/" and nxt == "/":
+                nl = source.find("\n", m + 2)
+                m = len(source) if nl < 0 else nl + 1
+                continue
+            if ch == "/" and nxt == "*":
+                block_comment = 1
+                m += 2
+                continue
+            if ch == '"':
+                m += 1
+                while m < len(source):
+                    if source[m] == "\\":
+                        m += 2
+                    elif source[m] == '"':
+                        m += 1
+                        break
+                    else:
+                        m += 1
+                continue
+            if ch == "{":
                 depth += 1
-            elif source[m] == "}":
+            elif ch == "}":
                 depth -= 1
             m += 1
         if depth:
@@ -471,6 +509,10 @@ def _parse_body(parser: _ExprParser, sorts: dict[str, str]) -> tuple[list[Term],
 
 
 def _expr_sort(expr: Term, sorts: dict[str, str]) -> str:
+    if expr.op in ("eq", "neq", "lt", "le", "gt", "ge", "and", "or", "not", "implies"):
+        return "bool"
+    if expr.op == "const" and expr.args and isinstance(expr.args[0], bool):
+        return "bool"
     names = term_vars(expr)
     for n in sorted(names):
         if n in sorts:

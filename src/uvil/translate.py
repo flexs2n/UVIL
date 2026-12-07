@@ -59,15 +59,21 @@ def encode_lia(term: Term) -> Expr | None:
             return None
         return Expr(kind="const", c=value)
     if term.op == "neg":
-        inner = encode_lia(term.args[0]) if isinstance(term.args[0], Term) else None
+        if len(term.args) != 1 or not isinstance(term.args[0], Term):
+            return None
+        inner = encode_lia(term.args[0])
         return Expr(kind="sub", c=0, a=Expr(kind="const", c=0), b=inner) if inner else None
     if term.op in ("add", "sub"):
+        if len(term.args) != 2:
+            return None
         ea = encode_lia(term.args[0]) if isinstance(term.args[0], Term) else None
         eb = encode_lia(term.args[1]) if isinstance(term.args[1], Term) else None
         if ea is None or eb is None:
             return None
         return Expr(kind=term.op, a=ea, b=eb)
     if term.op == "mul":
+        if len(term.args) != 2:
+            return None
         ea = encode_lia(term.args[0]) if isinstance(term.args[0], Term) else None
         eb = encode_lia(term.args[1]) if isinstance(term.args[1], Term) else None
         if ea is None or eb is None:
@@ -78,6 +84,8 @@ def encode_lia(term: Term) -> Expr | None:
             return Expr(kind="mulLit", c=eb.c, a=ea)
         return None  # nonlinear: outside the LIA subset
     if term.op in ("intdiv", "mod"):
+        if len(term.args) != 2:
+            return None
         ea = encode_lia(term.args[0]) if isinstance(term.args[0], Term) else None
         eb = encode_lia(term.args[1]) if isinstance(term.args[1], Term) else None
         if ea is None or eb is None or eb.kind != "const" or eb.c is None or eb.c <= 0:
@@ -116,9 +124,17 @@ def eval_term(term: Term, env: Env) -> int:
         return env.get(name, 0) if isinstance(name, str) else 0
     if term.op == "const":
         value = term.args[0]
-        return value if isinstance(value, int) else 0
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(f"eval_term requires Int constant, got {value!r}")
+        return value
     if term.op == "neg":
-        return -eval_term(term.args[0], env)  # type: ignore[arg-type]
+        if len(term.args) != 1 or not isinstance(term.args[0], Term):
+            raise ValueError(f"neg requires 1 Term operand: {term!r}")
+        return -eval_term(term.args[0], env)
+    if term.op not in ("add", "sub", "mul", "intdiv", "mod"):
+        raise ValueError(f"unsupported term op {term.op!r} in eval_term")
+    if len(term.args) != 2 or not all(isinstance(x, Term) for x in term.args):
+        raise ValueError(f"{term.op!r} requires 2 Term operands: {term!r}")
     a = eval_term(term.args[0], env)  # type: ignore[arg-type]
     b = eval_term(term.args[1], env)  # type: ignore[arg-type]
     return {

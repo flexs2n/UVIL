@@ -216,3 +216,24 @@ def test_toolchain_pin_agrees_with_manifest() -> None:
     meta = _manifest()["meta"]
     if TOOLCHAIN_PIN.exists():
         assert TOOLCHAIN_PIN.read_text(encoding="utf-8").strip() == meta["toolchain"]
+
+
+def test_lean_encoder_rejects_reserved_keywords() -> None:
+    from uvil.adapters.lean.encode import UnsupportedTermError, to_lean_theorem
+    from uvil.artifacts import Obligation, Term
+    from uvil.artifacts.obligation import Sequent
+
+    obl = Obligation(
+        spec_ref="uvil:specification@1:" + "a" * 64,
+        program_ref="uvil:program@1:" + "b" * 64,
+        semantics_model="model:core.v1",
+        sequent=Sequent(
+            context=[],
+            goal=Term(op="ge", args=[Term(op="var", args=["let"]), Term(op="const", args=[0])]),
+            var_sorts={"let": "Int"},
+        ),
+        theories=["uvil.core.int@1"],
+        target_profile="uvil.boogie@1",
+    )
+    with pytest.raises(UnsupportedTermError, match="not a valid Lean identifier"):
+        to_lean_theorem(obl)
