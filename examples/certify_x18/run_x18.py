@@ -16,14 +16,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from uvil.adapters.boogie.lower import import_module
-from uvil.check.certificates import certify
-from uvil.check.core import check, record
-from uvil.check.guarantees import classify_state
-from uvil.check.lean import check_lean, record_lean
-from uvil.check.translator import translator_evidence
-from uvil.ledger import Attestation, Ledger
-from uvil.store import ContentStore
+from uvil.adapters.boogie.lower import import_module  # noqa: E402
+from uvil.check.certificates import certify  # noqa: E402
+from uvil.check.core import check, record  # noqa: E402
+from uvil.check.guarantees import classify_state  # noqa: E402
+from uvil.check.lean import check_lean, record_lean  # noqa: E402
+from uvil.check.translator import translator_evidence  # noqa: E402
+from uvil.ledger import Attestation, Ledger  # noqa: E402
+from uvil.store import ContentStore  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "x18_certify_RESULTS.md"
 

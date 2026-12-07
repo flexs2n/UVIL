@@ -23,7 +23,7 @@ design responds to. This harness compares:
 Usage:
   .venv/Scripts/python.exe examples/twins_vs_translation/experiment.py
   .venv/Scripts/python.exe examples/twins_vs_translation/experiment.py --live [--target lean|isabelle]
-"""
+"""  # noqa: E501
 
 from __future__ import annotations
 
@@ -170,9 +170,7 @@ def arm_b_live(entries: list[tuple[str, dict]], target: str = "lean") -> dict:
         "typechecked": typechecked,
         "beq_faithful": beq_faithful,
         "compiled_but_unfaithful": compiled_but_unfaithful,
-        "faithful_among_compiled": (
-            round(beq_faithful / typechecked, 4) if typechecked else 0.0
-        ),
+        "faithful_among_compiled": (round(beq_faithful / typechecked, 4) if typechecked else 0.0),
     }
 
 

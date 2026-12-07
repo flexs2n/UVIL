@@ -76,11 +76,6 @@ structure Cert where
   obligations : List ObligationCert
   /-- The producer claims a G4 over the constructive scope. -/
   g4Claimed : Bool
-  /-- The G4 bar (ADR 0011): every in-scope obligation decided, every
-  discharged in-scope obligation at G3, every refuted one witnessed -
-  precomputed by the producer, verified here against the per-obligation
-  data below. -/
-  g4BarMet : Bool
 
 /-- The G4 bar recomputed from the certificate's own per-obligation data:
 the claim is only consistent when the scope is nonempty and every in-scope

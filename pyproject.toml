@@ -18,7 +18,7 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = [
-    "pydantic>=2.7",
+    "pydantic>=2.7,<3",
     "typer>=0.12",
     "rich>=13",
 ]
@@ -58,7 +58,7 @@ include = ["src/uvil/**/*.lean"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tools", "tests"]
+src = ["src", "tools", "tests", "examples"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
@@ -99,13 +99,3 @@ omit = [
 show_missing = true
 skip_covered = false
 precision = 1
-include = [
-    "src/uvil/adapters/smt/backends.py",
-    "src/uvil/adapters/esbmc/backend.py",
-    "src/uvil/adapters/lean/backend.py",
-    "src/uvil/adapters/isabelle/backend.py",
-    "src/uvil/adapters/boogie/vcgen.py",
-    "src/uvil/store/identity.py",
-    "src/uvil/check/core.py",
-    "src/uvil/check/guarantees.py",
-]

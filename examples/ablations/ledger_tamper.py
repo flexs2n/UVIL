@@ -22,7 +22,6 @@ Usage: .venv/Scripts/python.exe examples/ablations/ledger_tamper.py
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -46,9 +45,7 @@ def build_state(state: Path) -> None:
     store = ContentStore(state)
     ledger = Ledger(state / "ledger.jsonl")
     for corpus_file in CORPUS_FILES:
-        imported = import_module(
-            corpus_file.read_text(encoding="utf-8"), filename=corpus_file.name
-        )
+        imported = import_module(corpus_file.read_text(encoding="utf-8"), filename=corpus_file.name)
         assert imported.ok
         checked = check(imported.obligations, backend="z3")
         record(checked, store, ledger)
@@ -64,7 +61,7 @@ def main() -> int:
 
         # --- tamper 1: rewrite an attestation detail -------------------------
         copy1 = Path(tmp) / "tampered-detail.jsonl"
-        entries = [json.loads(l) for l in original.splitlines() if l.strip()]
+        entries = [json.loads(line) for line in original.splitlines() if line.strip()]
         entries[-1]["attestation"]["detail"] = "tampered: verdicts upgraded after the fact"
         copy1.write_text(
             "".join(json.dumps(e, sort_keys=True) + "\n" for e in entries), encoding="utf-8"
@@ -73,7 +70,7 @@ def main() -> int:
 
         # --- tamper 2: delete an entry (history rewrite) ---------------------
         copy2 = Path(tmp) / "tampered-deleted.jsonl"
-        lines = [l for l in original.splitlines() if l.strip()]
+        lines = [line for line in original.splitlines() if line.strip()]
         if len(lines) < 2:
             raise SystemExit("expected >1 ledger entries in the fresh state")
         copy2.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
@@ -90,8 +87,10 @@ def main() -> int:
         print(f"entry deletion (no anchor): {len(defects_deleted)} defect(s) detected")
         for d in defects_deleted:
             print(f"  - {d}")
-        print(f"entry deletion (with --expect-head anchor): "
-              f"{len(defects_deleted_anchored)} defect(s) detected")
+        print(
+            f"entry deletion (with --expect-head anchor): "
+            f"{len(defects_deleted_anchored)} defect(s) detected"
+        )
         for d in defects_deleted_anchored:
             print(f"  - {d}")
 

@@ -33,7 +33,7 @@
 # Build:  cd lean/pool && lake update && lake build Pantograph repl
 
 name = "uvil-pool"
-version = "0.1.0"
+version = "0.2.0"
 
 [[require]]
 name = "Pantograph"

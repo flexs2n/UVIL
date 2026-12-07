@@ -7,4 +7,4 @@
 *.json text eol=lf
 *.lean text eol=lf
 *.thy text eol=lf
-
+lean-toolchain text eol=lf

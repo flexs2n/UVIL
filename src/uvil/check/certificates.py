@@ -60,9 +60,6 @@ class GuaranteeCert:
     classifier_version: str
     obligations: list[ObligationCert] = field(default_factory=list)
     g4_claimed: bool = False
-    # the producer-side summary of the decided/witnessed split (the kernel
-    # checks the class-carrying part via the per-obligation G3 claims)
-    g4_bar_met: bool = False
 
     def to_json(self) -> dict[str, object]:
         data: dict[str, object] = asdict(self)
@@ -97,7 +94,6 @@ def emit_certificate(classification: ChainClassification) -> GuaranteeCert:
         classifier_version=CLASSIFIER_VERSION,
         obligations=obligations,
         g4_claimed=classification.g4_emitted,
-        g4_bar_met=classification.g4_emitted,
     )
 
 
@@ -197,7 +193,7 @@ def render_lean_check(cert: GuaranteeCert) -> str:
         + "-- is still decided by the kernel, not trusted.\n"
         + "set_option maxRecDepth 100000\n\n"
         + f"def cert : Cert := {{ obligations := [{terms}], "
-        f"g4Claimed := {_bool(cert.g4_claimed)}, g4BarMet := {_bool(cert.g4_bar_met)} }}\n"
+        f"g4Claimed := {_bool(cert.g4_claimed)} }}\n"
         + "theorem cert_ok : verifyCertificate cert = true := by decide\n"
     )
 

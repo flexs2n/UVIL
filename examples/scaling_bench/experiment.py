@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -24,7 +23,6 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from gen_corpus import build_generated_programs  # noqa: E402
-
 from uvil.adapters.boogie.lower import import_module  # noqa: E402
 from uvil.adapters.lean.backend import LeanBackend, LeanNotInstalled  # noqa: E402
 from uvil.check.certificates import (  # noqa: E402
@@ -97,7 +95,6 @@ def bench_certificates_lean(sizes: list[int]) -> list[dict[str, object]]:
             classifier_version="1",
             obligations=obls,
             g4_claimed=True,
-            g4_bar_met=True,
         )
         source = render_lean_check(cert)
         t0 = time.perf_counter()

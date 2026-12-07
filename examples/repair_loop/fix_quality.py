@@ -134,7 +134,8 @@ def classify(record: dict) -> str:
     if not record["success"] or record["final_source"] is None:
         return "invalid" if record["success"] else "loop-failure"
     if record["family"] == "wrong-constant":
-        return classify_wrong_constant(wrong_constant_original(record["uid"]), record["final_source"])
+        orig = wrong_constant_original(record["uid"])
+        return classify_wrong_constant(orig, record["final_source"])
     source = (REPO_ROOT / "corpora" / "failures" / record["entry_id"]).read_text(encoding="utf-8")
     return classify_parse_family(source, record["final_source"])
 
@@ -143,7 +144,11 @@ def quality_pass(paths: list[Path]) -> dict:
     by_run: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     details: list[dict] = []
     for path in paths:
-        rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
         for r in rows:
             label = classify(r)
             by_run[path.name][label] += 1
@@ -159,7 +164,9 @@ def main() -> int:
     out = LLM_RUNS / "x9d-fix-quality.json"
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote {out}")
-    print("| run | true-fix | claim-weakened | equiv re-encoding | weakened | invalid | loop-fail |")
+    print(
+        "| run | true-fix | claim-weakened | equiv re-encoding | weakened | invalid | loop-fail |"
+    )
     print("|---|---|---|---|---|---|---|")
     for run, counts in report["runs"].items():
         print(

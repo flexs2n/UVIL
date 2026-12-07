@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from uvil.adapters.boogie.lower import import_module  # noqa: E402
 from uvil.adapters.smt.backends import Z3Backend, verdict_status  # noqa: E402
-from uvil.adapters.smt.encode import OpaqueTermError, encode_assertions  # noqa: E402
+from uvil.adapters.smt.encode import encode_assertions  # noqa: E402
 from uvil.artifacts.terms import Term  # noqa: E402
 from uvil.store import obligation_identity_for  # noqa: E402
 

@@ -29,7 +29,6 @@ Usage: .venv/Scripts/python.exe examples/naive_baseline/experiment.py
 
 from __future__ import annotations
 
-import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -70,7 +69,9 @@ def run_arm(key_mode: str) -> dict[str, object]:
             for proc in imported.procedures.values():
                 for obl_idx, obl in enumerate(proc.obligations):
                     cache_key = (
-                        proc.name if key_mode == "global-proc" else f"{corpus.name}:{path.name}:{proc.name}"
+                        proc.name
+                        if key_mode == "global-proc"
+                        else f"{corpus.name}:{path.name}:{proc.name}"
                     )
                     stats["obligations"] += 1
                     if cache_key in naive._cache:
@@ -154,7 +155,8 @@ def main() -> int:
         "",
         "## Arm 1: global per-procedure-name identity",
         "",
-        "| corpus | obligations | naive proven | reused (proven) | reused (non-proven) | refuted/unproven |",
+        "| corpus | obligations | naive proven | reused (proven) "
+        "| reused (non-proven) | refuted/unproven |",
         "|---|---|---|---|---|---|",
     ]
     for name, stats in sorted(global_arm["per_corpus"].items()):  # type: ignore[union-attr]
@@ -164,14 +166,20 @@ def main() -> int:
             f"| {name} | {stats['obligations']} | {stats.get('proven', 0)} "
             f"| {stats.get('reused_proven', 0)} | {non_proven_reused} | {non_proven_fresh} |"
         )
+    remaining_non_proven = (
+        global_arm["refuted"]  # type: ignore[operator]
+        + global_arm["unproven"]  # type: ignore[operator]
+        - (global_arm["reused_total"] - global_arm["reused_proven"])  # type: ignore[operator]
+    )
+    reported_ratio = global_arm["reported_proven"] / global_arm["total"]  # type: ignore[operator]
     lines += [
         f"| **total** | **{global_arm['total']}** | **{global_arm['proven']}** "
         f"| **{global_arm['reused_proven']}** "
         f"| **{global_arm['reused_total'] - global_arm['reused_proven']}** "  # type: ignore[operator]
-        f"| **{global_arm['refuted'] + global_arm['unproven'] - (global_arm['reused_total'] - global_arm['reused_proven'])}** |",  # type: ignore[operator]
+        f"| **{remaining_non_proven}** |",
         "",
         f"Reported success (global-proc): {global_arm['reported_proven']}/{global_arm['total']} "
-        f"({global_arm['reported_proven'] / global_arm['total']:.3f}) - naive pipeline reports **0** downgrades.",  # type: ignore[operator]
+        f"({reported_ratio:.3f}) - naive pipeline reports **0** downgrades.",
         f"- same-name collisions serving stale 'proven': **{global_arm['stale_proven']}** "
         f"(checked={global_arm['checked']}, **unsound reuses={global_arm['unsound']}**)",
         "",

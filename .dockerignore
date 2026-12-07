@@ -1,0 +1,17 @@
+.git/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.uvil/
+.uvil-*/
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.coverage
+coverage.xml
+lean/.lake/
+lean/pool/.lake/
+corpora/.tmp*

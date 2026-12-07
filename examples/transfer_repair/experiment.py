@@ -60,7 +60,13 @@ PARSE_PER_FAMILY = 5
 
 
 def wrong_constant_source(n: int) -> str:
-    return f"procedure p_fix_{n}(a: int)\n  requires a == {n}\n{{\n  assert a + a == {2 * n + 1};\n}}\n"
+    return (
+        f"procedure p_fix_{n}(a: int)\n"
+        f"  requires a == {n}\n"
+        "{\n"
+        f"  assert a + a == {2 * n + 1};\n"
+        "}\n"
+    )
 
 
 def load_entries() -> dict[str, list[tuple[str, str]]]:
@@ -111,8 +117,6 @@ def main() -> int:
                 "successes": successes,
                 "rate": round(successes / len(entries), 3) if entries else 0.0,
             }
-        if False and esbmc_present:
-            matrix[agent_name]["c-esbmc"] = {"n": 0, "successes": 0, "rate": 0.0}
 
     native = {}
     for reader_name, reader_cls, form in (
@@ -122,11 +126,17 @@ def main() -> int:
         cross = defaultdict(lambda: [0, 0])
         for fam, entries in families.items():
             for source, _backend in entries:
-                outcome = run_loop(source, reader_cls(), max_iterations=MAX_ITERATIONS, feedback_form=form)
+                outcome = run_loop(
+                    source, reader_cls(), max_iterations=MAX_ITERATIONS, feedback_form=form
+                )
                 cross[fam][1] += 1
                 cross[fam][0] += outcome.success
         native[reader_name] = {
-            fam: {"n": total, "successes": ok, "cross_applied_failure_rate": round(1 - ok / total, 3)}
+            fam: {
+                "n": total,
+                "successes": ok,
+                "cross_applied_failure_rate": round(1 - ok / total, 3),
+            }
             for fam, (ok, total) in sorted(cross.items())
             if total
         }

@@ -109,7 +109,9 @@ class NaivePipeline:
         except Exception:
             return "unproven"  # ill-sorted script: swallowed, not reported
         status = verdict_status(verdict)
-        return "proven" if status == "discharged" else ("refuted" if status == "refuted" else "unproven")
+        if status == "discharged":
+            return "proven"
+        return "refuted" if status == "refuted" else "unproven"
 
 
 def true_status(obl) -> str:

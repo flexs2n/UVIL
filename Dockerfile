@@ -19,26 +19,36 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin Lean 4 toolchain via elan (leanprover/lean4:v4.33.1)
-RUN curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+ARG ELAN_INIT_VERSION=master
+RUN curl --proto '=https' --tlsv1.2 -fsSL \
+        "https://raw.githubusercontent.com/leanprover/elan/${ELAN_INIT_VERSION}/elan-init.sh" \
     | sh -s -- -y --default-toolchain leanprover/lean4:v4.33.1 --no-modify-path
 
 # Pin ESBMC v8.5 release (Linux x86_64)
 ARG TARGETARCH
+ARG ESBMC_SHA256=""
 RUN if [ "$TARGETARCH" = "amd64" ] || [ "$(uname -m)" = "x86_64" ]; then \
       mkdir -p /opt/esbmc && \
-      curl -fsSL -o /tmp/esbmc.zip \
+      curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/esbmc.zip \
         https://github.com/esbmc/esbmc/releases/download/v8.5/ESBMC-Linux-x86_64.zip && \
+      if [ -n "$ESBMC_SHA256" ]; then echo "${ESBMC_SHA256}  /tmp/esbmc.zip" | sha256sum -c -; fi && \
       unzip -q /tmp/esbmc.zip -d /opt/esbmc && \
       rm -f /tmp/esbmc.zip; \
     fi
 
+RUN useradd --create-home --shell /bin/bash uvil && \
+    mkdir -p /workspace && chown -R uvil:uvil /workspace /opt/elan
+
 WORKDIR /workspace
-COPY pyproject.toml README.md LICENSE ./
-COPY src ./src
+COPY --chown=uvil:uvil pyproject.toml README.md LICENSE ./
+COPY --chown=uvil:uvil src ./src
 
 RUN python3 -m venv /opt/venv && \
-    /opt/venv/bin/pip install --no-cache-dir -e ".[dev]"
+    /opt/venv/bin/pip install --no-cache-dir -e ".[dev]" && \
+    chown -R uvil:uvil /opt/venv
 
-COPY . .
+COPY --chown=uvil:uvil . .
+
+USER uvil
 
 CMD ["python", "tools/repro_demo.py"]

@@ -60,7 +60,6 @@ def _tamper(cert: GuaranteeCert, **updates) -> GuaranteeCert:
         classifier_version=cert.classifier_version,
         obligations=[ObligationCert(**{**o.__dict__, **updates})],
         g4_claimed=cert.g4_claimed,
-        g4_bar_met=cert.g4_bar_met,
     )
 
 
@@ -76,7 +75,7 @@ def test_emit_certificate_matches_earned_classes(tmp_path) -> None:
     assert o.smt_discharged and o.roundtrip_validated
     assert o.chain_clean and o.d1_live and o.consistent
     assert o.in_scope
-    assert cert.g4_claimed and cert.g4_bar_met
+    assert cert.g4_claimed
     assert certificate_ok(cert)
     # JSON round-trip: the state file is the same data
     data = json.loads(json.dumps(cert.to_json()))
@@ -145,7 +144,6 @@ def test_mirror_rejects_inconsistent_g4_claim(tmp_path) -> None:
         classifier_version=cert.classifier_version,
         obligations=[out_of_scope],
         g4_claimed=True,
-        g4_bar_met=True,
     )
     assert not certificate_ok(tampered)
 
