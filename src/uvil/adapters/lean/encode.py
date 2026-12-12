@@ -89,8 +89,16 @@ _LEAN_RESERVED = frozenset(
 )
 
 # var_sorts values that have a Lean rendering (SMT sort string -> Lean type).
-_LEAN_SORTS = {"Int": "Int", "Bool": "Bool"}
+_LEAN_SORTS = {
+    "Int": "Int",
+    "Bool": "Bool",
+    "(Array Int Int)": "Int → Int",
+    "(Seq Int)": "List Int",
+}
 _BV_SORT_RE = re.compile(r"^\(_\s+BitVec\s+(\d+)\)$")
+_ARRAY_SORT = "Int → Int"
+_SEQ_SORT = "List Int"
+_SEQ_OOB_HELPER = "_uvil_seq_oob"
 _BV_BINARY_OPS = {
     "bvadd": "+",
     "bvsub": "-",
@@ -171,17 +179,39 @@ def _int_const(value: int) -> str:
     return f"({value})" if value < 0 else str(value)
 
 
+def _is_collection_sort(lean_sort: str) -> bool:
+    return lean_sort in (_ARRAY_SORT, _SEQ_SORT)
+
+
 class _Encoder:
-    def __init__(self, var_sorts: dict[str, str], rename: dict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        var_sorts: dict[str, str],
+        rename: dict[str, str] | None = None,
+        used_names: set[str] | None = None,
+    ) -> None:
         self._sorts = var_sorts
         self._rename = rename or {}
+        self._used_names = set(used_names or ())
+        self._fresh_counter = 0
         self.uses_bv = False
         self.uses_int = False
+        self.uses_collections = False
+        self.uses_seq_nth = False
+
+    def fresh_ident(self, prefix: str = "_k") -> str:
+        while True:
+            cand = prefix if self._fresh_counter == 0 else f"{prefix}{self._fresh_counter}"
+            self._fresh_counter += 1
+            if cand not in self._used_names and cand not in _LEAN_RESERVED:
+                self._used_names.add(cand)
+                return cand
 
     def ident(self, name: str, frag: Term) -> str:
         rendered = self._rename.get(name, name)
         if not _VALID_LEAN_IDENT.match(rendered) or rendered in _LEAN_RESERVED:
             raise _unsupported(f"variable name {name!r} is not a valid Lean identifier", frag)
+        self._used_names.add(rendered)
         return rendered
 
     def sort_of(self, name: str) -> str:
@@ -194,6 +224,8 @@ class _Encoder:
             )
         if _is_bv_sort(lean_sort):
             self.uses_bv = True
+        elif _is_collection_sort(lean_sort):
+            self.uses_collections = True
         elif lean_sort == _INT:
             self.uses_int = True
         return lean_sort
@@ -271,6 +303,73 @@ class _Encoder:
 
         if op in ("add", "sub", "mul", "neg", "intdiv", "mod"):
             return self._arith(t)
+
+        if op == "select":
+            if len(args) != 2 or not all(isinstance(a, Term) for a in args):
+                raise _unsupported("select requires (array, index) terms", t)
+            arr_t, idx_t = (a for a in args if isinstance(a, Term))
+            arr_s, arr_sort = self.term(arr_t)
+            idx_s, idx_sort = self.term(idx_t)
+            if arr_sort != _ARRAY_SORT or idx_sort != _INT:
+                raise _unsupported("select requires (Array Int Int) and Int index", t)
+            self.uses_collections = True
+            return f"({arr_s} {idx_s})", _INT
+
+        if op == "store":
+            if len(args) != 3 or not all(isinstance(a, Term) for a in args):
+                raise _unsupported("store requires (array, index, value) terms", t)
+            arr_t, idx_t, val_t = (a for a in args if isinstance(a, Term))
+            arr_s, arr_sort = self.term(arr_t)
+            idx_s, idx_sort = self.term(idx_t)
+            val_s, val_sort = self.term(val_t)
+            if arr_sort != _ARRAY_SORT or idx_sort != _INT or val_sort != _INT:
+                raise _unsupported("store requires (Array Int Int), Int index, and Int value", t)
+            self.uses_collections = True
+            binder = self.fresh_ident()
+            return (
+                f"(fun {binder} => if {binder} = {idx_s} then {val_s} else {arr_s} {binder})",
+                _ARRAY_SORT,
+            )
+
+        if op == "seq.empty":
+            self.uses_collections = True
+            return "([] : List Int)", _SEQ_SORT
+
+        if op == "seq.cons":
+            if len(args) != 2 or not all(isinstance(a, Term) for a in args):
+                raise _unsupported("seq.cons requires (elem, seq) terms", t)
+            elem_t, seq_t = (a for a in args if isinstance(a, Term))
+            elem_s, elem_sort = self.term(elem_t)
+            seq_s, seq_sort = self.term(seq_t)
+            if elem_sort != _INT or seq_sort != _SEQ_SORT:
+                raise _unsupported("seq.cons requires Int element and (Seq Int)", t)
+            self.uses_collections = True
+            return f"({elem_s} :: {seq_s})", _SEQ_SORT
+
+        if op == "seq.len":
+            if len(args) != 1 or not isinstance(args[0], Term):
+                raise _unsupported("seq.len requires one sequence term", t)
+            seq_s, seq_sort = self.term(args[0])
+            if seq_sort != _SEQ_SORT:
+                raise _unsupported("seq.len requires (Seq Int)", t)
+            self.uses_collections = True
+            return f"({seq_s}.length : Int)", _INT
+
+        if op == "seq.nth":
+            if len(args) != 2 or not all(isinstance(a, Term) for a in args):
+                raise _unsupported("seq.nth requires (seq, index) terms", t)
+            seq_t, idx_t = (a for a in args if isinstance(a, Term))
+            seq_s, seq_sort = self.term(seq_t)
+            idx_s, idx_sort = self.term(idx_t)
+            if seq_sort != _SEQ_SORT or idx_sort != _INT:
+                raise _unsupported("seq.nth requires (Seq Int) and Int index", t)
+            self.uses_collections = True
+            self.uses_seq_nth = True
+            return (
+                f"(if (0 ≤ {idx_s} ∧ {idx_s} < ({seq_s}.length : Int)) "
+                f"then {seq_s}.getD (Int.toNat {idx_s}) 0 else {_SEQ_OOB_HELPER} {seq_s} {idx_s})",
+                _INT,
+            )
 
         if op in ("forall", "exists"):
             raise _unsupported("quantifiers are propositions", t)
@@ -439,6 +538,12 @@ class _Encoder:
             self.uses_bv = True
             symbol = "=" if op == "eq" else "≠"
             return f"({a_text} {symbol} {b_text})"
+        if _is_collection_sort(a_sort):
+            if op not in ("eq", "neq"):
+                raise _unsupported(f"collection relation cannot use {op!r}", t)
+            self.uses_collections = True
+            symbol = "=" if op == "eq" else "≠"
+            return f"({a_text} {symbol} {b_text})"
         if a_sort == _BOOL:
             # omega only sees Bool atoms through `= true`: general Bool-Bool
             # equality is NOT omega-provable (discovery finding) - fail loud
@@ -540,42 +645,45 @@ def theorem_name(obl: Obligation) -> str:
     return "uvil_obl_" + artifact_id(obl).rsplit(":", 1)[-1][:12]
 
 
-def _encode_statement(obl: Obligation) -> tuple[str, bool]:
-    """Encode `obl` into `(lean_statement_text, uses_bv)`."""
+def _encode_statement(obl: Obligation) -> tuple[str, str]:
+    """Encode `obl` into `(lean_statement_text, mode)` where mode is 'omega'|'bv_decide'|'grind'."""
     context, goal = pin_constants(obl)
     names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
     rename = havoc_rename_map(names)
-    encoder = _Encoder(dict(obl.sequent.var_sorts), rename=rename)
+    used = {rename.get(n, n) for n in names}
+    encoder = _Encoder(dict(obl.sequent.var_sorts), rename=rename, used_names=used)
 
     hypothesis_props = [encoder.prop(c) for c in context]
     goal_prop = encoder.prop(goal)
 
-    binders = " ".join(
-        f"({encoder.ident(name, Term(op='var', args=[name]))} : {encoder.sort_of(name)})"
-        for name in names
-    )
-    if binders:
-        binders = f"∀ {binders}, "
-
-    if encoder.uses_bv and encoder.uses_int:
+    if encoder.uses_bv and (encoder.uses_int or encoder.uses_collections):
         raise _unsupported(
-            "mixing BitVec and unbounded Int in one theorem is outside the bv_decide subset",
+            "mixing BitVec with Int/Array/Seq in one theorem is outside the bv_decide subset",
             goal,
         )
 
+    binder_parts = [
+        f"({encoder.ident(name, Term(op='var', args=[name]))} : {encoder.sort_of(name)})"
+        for name in names
+    ]
+    if encoder.uses_seq_nth:
+        binder_parts.append(f"({_SEQ_OOB_HELPER} : List Int → Int → Int)")
+    binders = f"∀ {' '.join(binder_parts)}, " if binder_parts else ""
+
     sequent = "".join(f"{h} → " for h in hypothesis_props) + goal_prop
-    return f"{binders}{sequent}", encoder.uses_bv
+    mode = "bv_decide" if encoder.uses_bv else ("grind" if encoder.uses_collections else "omega")
+    return f"{binders}{sequent}", mode
 
 
 def lean_statement(obl: Obligation) -> str:
     """The Lean statement text of an obligation (binders + sequent, no name
     and no proof) - the recorded claim the BEq probe checks for faithfulness."""
-    statement, _uses_bv = _encode_statement(obl)
+    statement, _mode = _encode_statement(obl)
     return statement
 
 
 def to_lean_theorem(obl: Obligation) -> str:
-    """Encode an obligation as a standalone Lean 4 theorem discharged by omega or bv_decide.
+    """Encode an obligation as a standalone Lean 4 theorem (`omega`, `bv_decide`, or `grind`).
 
     Raises `UnsupportedTermError` for anything outside the subset (the caller
     emits I7 `semantic-mismatch`; the obligation stays open).
@@ -589,10 +697,12 @@ def to_lean_theorem(obl: Obligation) -> str:
                 Term(op="var", args=[name]),
             )
 
-    statement, uses_bv = _encode_statement(obl)
-    if uses_bv:
+    statement, mode = _encode_statement(obl)
+    if mode == "bv_decide":
         return (
             "import Std.Tactic.BVDecide\n\n"
             f"theorem {theorem_name(obl)} : {statement} := by bv_decide"
         )
+    if mode == "grind":
+        return f"theorem {theorem_name(obl)} : {statement} := by grind"
     return f"theorem {theorem_name(obl)} : {statement} := by omega"

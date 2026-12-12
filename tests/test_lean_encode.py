@@ -151,7 +151,7 @@ def _unsupported_sort_obligation(sort: str) -> Obligation:
     return Obligation.model_validate(data)
 
 
-@pytest.mark.parametrize("sort", ["Real", "(Array Int Int)", "(Seq Int)"])
+@pytest.mark.parametrize("sort", ["Real", "(Array Real Int)", "(Seq Real)"])
 def test_unsupported_var_sorts_fail_loud(sort: str) -> None:
     with pytest.raises(UnsupportedTermError, match="unsupported sort"):
         to_lean_theorem(_unsupported_sort_obligation(sort))
@@ -196,13 +196,22 @@ def test_bool_ordering_fails_loud() -> None:
         to_lean_theorem(_obligation_with_goal(goal, var_sorts={"p": "Bool", "q": "Bool"}))
 
 
-def test_seq_and_array_ops_fail_loud() -> None:
+def test_seq_and_array_unsupported_ops_fail_loud_and_core_encodes_grind() -> None:
+    # seq.update remains outside the Lean encoding (fail loud, R3)
+    upd_goal = t_eq(
+        Term(op="seq.update", args=[var("s"), const(0), const(1)]),
+        var("s"),
+    )
+    with pytest.raises(UnsupportedTermError, match=r"seq\.update"):
+        to_lean_theorem(_obligation_with_goal(upd_goal, var_sorts={"s": "(Seq Int)"}))
+
     seq_goal = t_ge(Term(op="seq.len", args=[var("s")]), const(1))
-    with pytest.raises(UnsupportedTermError, match=r"seq\.len|unsupported sort"):
-        to_lean_theorem(_obligation_with_goal(seq_goal, var_sorts={"s": "(Seq Int)"}))
+    seq_thm = to_lean_theorem(_obligation_with_goal(seq_goal, var_sorts={"s": "(Seq Int)"}))
+    assert "List Int" in seq_thm and seq_thm.endswith(":= by grind")
+
     arr_goal = t_eq(Term(op="select", args=[var("arr"), const(1)]), const(2))
-    with pytest.raises(UnsupportedTermError, match="unsupported sort"):
-        to_lean_theorem(_obligation_with_goal(arr_goal, var_sorts={"arr": "(Array Int Int)"}))
+    arr_thm = to_lean_theorem(_obligation_with_goal(arr_goal, var_sorts={"arr": "(Array Int Int)"}))
+    assert "Int → Int" in arr_thm and arr_thm.endswith(":= by grind")
 
 
 def test_unsupported_error_carries_verbatim_sexpr() -> None:
