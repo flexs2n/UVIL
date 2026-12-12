@@ -41,13 +41,15 @@ BEQ_TARGET_KIND = "lean4-statement"
 _FORALL_PREFIX = re.compile(r"^∀\s*(?P<binders>(?:\([^()]+\)\s*)+),(?P<body>.*)$", re.DOTALL)
 _BINDER_GROUP = re.compile(r"\(([^()]+)\)")
 _VALID_LEAN_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
+_BV_SORT_RE = re.compile(r"^BitVec\s+(\d+)$")
 _ALLOWED_SORTS = frozenset({"Int", "Bool"})
-# Strict allowlist for candidate Lean arithmetic/boolean statements (replaces the
+# Strict allowlist for candidate Lean arithmetic/boolean/BitVec statements (replaces the
 # porous regex blocklist so metaprogramming/commands like `#eval`, `run_cmd`,
 # `sorryAx`, `admit`, or `.`-qualified names cannot reach `lean`).
 _STMT_TOKEN_RE = re.compile(
     r"\s+|"
-    r"<->|->|/\\|\\/|<=|>=|!=|"
+    r"BitVec\.(?:ofNat|ofInt|sdiv|srem|sshiftRight'|ult|ule|slt|sle)|"
+    r"<->|->|/\\|\\/|<=|>=|!=|<<<|>>>|&&&|\|\|\||\^\^\^|~~~|"
     r"[().,:+\-*/%=≠<≤>≥∧∨¬→↔∀∃]|"
     r"\d+|"
     r"[A-Za-z_][A-Za-z0-9_']*"
@@ -156,7 +158,14 @@ def _split_binders(statement: str) -> tuple[str, str] | None:
     return match.group("binders").strip(), match.group("body").strip()
 
 
-def _probe_text(name: str, statement: str, sequent: str) -> str | None:
+def _is_allowed_sort(sort: str) -> bool:
+    if sort in _ALLOWED_SORTS:
+        return True
+    m = _BV_SORT_RE.match(sort.strip())
+    return m is not None and int(m.group(1)) > 0
+
+
+def _probe_text(name: str, statement: str, sequent: str, *, uses_bv: bool = False) -> str | None:
     """Build the biconditional probe with binders hoisted into theorem
     parameters (discovery: parenthesized forall bodies are omega-invisible).
     Returns None when the candidate statement uses disallowed Lean tokens or
@@ -169,7 +178,7 @@ def _probe_text(name: str, statement: str, sequent: str) -> str | None:
         if stmt_map is None or seq_map is None:
             return None
         for var_name, var_sort in stmt_map.items():
-            if not _VALID_LEAN_IDENT.match(var_name) or var_sort not in _ALLOWED_SORTS:
+            if not _VALID_LEAN_IDENT.match(var_name) or not _is_allowed_sort(var_sort):
                 return None
             if var_name in seq_map and seq_map[var_name] != var_sort:
                 return None
@@ -181,6 +190,11 @@ def _probe_text(name: str, statement: str, sequent: str) -> str | None:
     if not _is_safe_lean_expr(stmt_body):
         return None
     params = f" {binders}" if binders else ""
+    if uses_bv:
+        return (
+            "import Std.Tactic.BVDecide\n\n"
+            f"theorem {name}{params} : ({stmt_body}) ↔ ({seq_body}) := by bv_decide"
+        )
     return f"theorem {name}{params} : ({stmt_body}) ↔ ({seq_body}) := by omega"
 
 
@@ -220,7 +234,11 @@ def statement_equivalence(
     except UnsupportedTermError as e:
         return lossy(f"obligation has no Lean encoding: {e.native_message}")
 
-    probe = _probe_text(beq_theorem_name(goal, statement), statement, sequent)
+    uses_bv = (
+        any(s.strip().startswith("(_ BitVec ") for s in goal.sequent.var_sorts.values())
+        or "BitVec" in sequent
+    )
+    probe = _probe_text(beq_theorem_name(goal, statement), statement, sequent, uses_bv=uses_bv)
     if probe is None:
         return lossy("candidate statement rejected by BEq binder/syntax guard")
     if backend is None:

@@ -145,7 +145,24 @@ class LeanBackend:
         return verdicts
 
     def _check_chunk(self, theorems: list[str]) -> list[LeanVerdict]:
-        content = "\n".join(theorems) + "\n"
+        imports: list[str] = []
+        seen_imports: set[str] = set()
+        bodies: list[str] = []
+        for thm in theorems:
+            body_lines: list[str] = []
+            for line in thm.splitlines():
+                stripped = line.strip()
+                if stripped.startswith("import ") and not body_lines:
+                    if stripped not in seen_imports:
+                        seen_imports.add(stripped)
+                        imports.append(stripped)
+                else:
+                    body_lines.append(line)
+            bodies.append("\n".join(body_lines).lstrip("\n"))
+        if imports:
+            content = "\n".join(imports) + "\n\n" + "\n".join(bodies) + "\n"
+        else:
+            content = "\n".join(theorems) + "\n"
         (exit0, _, elapsed_ms) = self._run_lean(content, "batch")
         if exit0:
             return [

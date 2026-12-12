@@ -90,9 +90,52 @@ _LEAN_RESERVED = frozenset(
 
 # var_sorts values that have a Lean rendering (SMT sort string -> Lean type).
 _LEAN_SORTS = {"Int": "Int", "Bool": "Bool"}
+_BV_SORT_RE = re.compile(r"^\(_\s+BitVec\s+(\d+)\)$")
+_BV_BINARY_OPS = {
+    "bvadd": "+",
+    "bvsub": "-",
+    "bvmul": "*",
+    "bvudiv": "/",
+    "bvurem": "%",
+    "bvand": "&&&",
+    "bvor": "|||",
+    "bvxor": "^^^",
+    "bvshl": "<<<",
+    "bvlshr": ">>>",
+}
+_BV_FUNC_BINARY_OPS = {
+    "bvsdiv": "BitVec.sdiv",
+    "bvsrem": "BitVec.srem",
+    "bvashr": "BitVec.sshiftRight'",
+}
+_BV_REL_OPS = {
+    "bvult": ("BitVec.ult", False),
+    "bvule": ("BitVec.ule", False),
+    "bvugt": ("BitVec.ult", True),
+    "bvuge": ("BitVec.ule", True),
+    "bvslt": ("BitVec.slt", False),
+    "bvsle": ("BitVec.sle", False),
+    "bvsgt": ("BitVec.slt", True),
+    "bvsge": ("BitVec.sle", True),
+}
 
 _INT = "Int"
 _BOOL = "Bool"
+
+
+def _lean_sort_for(smt_sort: str) -> str | None:
+    if smt_sort in _LEAN_SORTS:
+        return _LEAN_SORTS[smt_sort]
+    m = _BV_SORT_RE.match(smt_sort.strip())
+    if m is not None:
+        width = int(m.group(1))
+        if width > 0:
+            return f"BitVec {width}"
+    return None
+
+
+def _is_bv_sort(lean_sort: str) -> bool:
+    return lean_sort.startswith("BitVec ")
 
 
 class UnsupportedTermError(ValueError):
@@ -132,6 +175,8 @@ class _Encoder:
     def __init__(self, var_sorts: dict[str, str], rename: dict[str, str] | None = None) -> None:
         self._sorts = var_sorts
         self._rename = rename or {}
+        self.uses_bv = False
+        self.uses_int = False
 
     def ident(self, name: str, frag: Term) -> str:
         rendered = self._rename.get(name, name)
@@ -141,12 +186,17 @@ class _Encoder:
 
     def sort_of(self, name: str) -> str:
         sort = self._sorts.get(name, "Int")
-        if sort not in _LEAN_SORTS:
+        lean_sort = _lean_sort_for(sort)
+        if lean_sort is None:
             raise _unsupported(
                 f"variable {name!r} has unsupported sort {sort!r}",
                 Term(op="var", args=[name]),
             )
-        return _LEAN_SORTS[sort]
+        if _is_bv_sort(lean_sort):
+            self.uses_bv = True
+        elif lean_sort == _INT:
+            self.uses_int = True
+        return lean_sort
 
     # -- term positions (Int- or Bool-typed) -----------------------------------
 
@@ -164,10 +214,49 @@ class _Encoder:
             if isinstance(value, bool):
                 return ("true" if value else "false"), _BOOL
             if isinstance(value, int):
+                self.uses_int = True
                 return _int_const(value), _INT
             if isinstance(value, float):
                 raise _unsupported("Real constants have no omega encoding", t)
             raise _unsupported(f"unsupported constant {value!r}", t)
+
+        if op == "bvconst":
+            if (
+                len(args) != 2
+                or not isinstance(args[0], int)
+                or isinstance(args[0], bool)
+                or not isinstance(args[1], int)
+                or isinstance(args[1], bool)
+                or args[1] <= 0
+            ):
+                raise _unsupported("bvconst requires (int, positive_width)", t)
+            self.uses_bv = True
+            val, width = args[0], args[1]
+            return f"(BitVec.ofNat {width} {val % (1 << width)})", f"BitVec {width}"
+
+        if op in ("bvneg", "bvnot"):
+            if len(args) != 1 or not isinstance(args[0], Term):
+                raise _unsupported(f"{op} requires one operand", t)
+            inner_s, inner_sort = self.term(args[0])
+            if not _is_bv_sort(inner_sort):
+                raise _unsupported(f"{op} requires BitVec operand", t)
+            self.uses_bv = True
+            prefix = "-" if op == "bvneg" else "~~~"
+            return f"({prefix}{inner_s})", inner_sort
+
+        if op in _BV_BINARY_OPS or op in _BV_FUNC_BINARY_OPS:
+            if len(args) != 2 or not all(isinstance(a, Term) for a in args):
+                raise _unsupported(f"{op} requires two term operands", t)
+            left_t, right_t = (a for a in args if isinstance(a, Term))
+            left_s, left_sort = self.term(left_t)
+            right_s, right_sort = self.term(right_t)
+            if not _is_bv_sort(left_sort) or left_sort != right_sort:
+                raise _unsupported(f"{op} requires matching BitVec operands", t)
+            self.uses_bv = True
+            if op in _BV_BINARY_OPS:
+                return f"({left_s} {_BV_BINARY_OPS[op]} {right_s})", left_sort
+            fn = _BV_FUNC_BINARY_OPS[op]
+            return f"({fn} {left_s} {right_s})", left_sort
 
         if op == "ite":
             if len(args) != 3 or not all(isinstance(a, Term) for a in args):
@@ -279,7 +368,7 @@ class _Encoder:
             sep = {"and": " ∧ ", "or": " ∨ ", "implies": " → "}[op]
             return "(" + sep.join(parts) + ")"
 
-        if op in ("eq", "neq", "lt", "le", "gt", "ge"):
+        if op in ("eq", "neq", "lt", "le", "gt", "ge") or op in _BV_REL_OPS:
             return self._relational(t)
 
         if op == "ite":
@@ -337,6 +426,19 @@ class _Encoder:
         (b_text, b_sort) = self.term(operands[1])
         if a_sort != b_sort:
             raise _unsupported(f"relational {op!r} over mixed sorts", t)
+        if op in _BV_REL_OPS:
+            if not _is_bv_sort(a_sort):
+                raise _unsupported(f"{op!r} requires BitVec operands", t)
+            self.uses_bv = True
+            fn, swapped = _BV_REL_OPS[op]
+            lhs, rhs = (b_text, a_text) if swapped else (a_text, b_text)
+            return f"(({fn} {lhs} {rhs}) = true)"
+        if _is_bv_sort(a_sort):
+            if op not in ("eq", "neq"):
+                raise _unsupported(f"signed/unsigned BitVec relation cannot use {op!r}", t)
+            self.uses_bv = True
+            symbol = "=" if op == "eq" else "≠"
+            return f"({a_text} {symbol} {b_text})"
         if a_sort == _BOOL:
             # omega only sees Bool atoms through `= true`: general Bool-Bool
             # equality is NOT omega-provable (discovery finding) - fail loud
@@ -351,6 +453,7 @@ class _Encoder:
                 "Bool relations beyond literal equality (e.g. `p = q`) are not omega-provable",
                 t,
             )
+        self.uses_int = True
         symbol = {"lt": "<", "le": "≤", "gt": ">", "ge": "≥", "eq": "=", "neq": "≠"}[op]
         return f"({a_text} {symbol} {b_text})"
 
@@ -437,9 +540,8 @@ def theorem_name(obl: Obligation) -> str:
     return "uvil_obl_" + artifact_id(obl).rsplit(":", 1)[-1][:12]
 
 
-def lean_statement(obl: Obligation) -> str:
-    """The Lean statement text of an obligation (binders + sequent, no name
-    and no proof) - the recorded claim the BEq probe checks for faithfulness."""
+def _encode_statement(obl: Obligation) -> tuple[str, bool]:
+    """Encode `obl` into `(lean_statement_text, uses_bv)`."""
     context, goal = pin_constants(obl)
     names = sorted(term_vars(goal) | {v for c in context for v in term_vars(c)})
     rename = havoc_rename_map(names)
@@ -455,25 +557,42 @@ def lean_statement(obl: Obligation) -> str:
     if binders:
         binders = f"∀ {binders}, "
 
+    if encoder.uses_bv and encoder.uses_int:
+        raise _unsupported(
+            "mixing BitVec and unbounded Int in one theorem is outside the bv_decide subset",
+            goal,
+        )
+
     sequent = "".join(f"{h} → " for h in hypothesis_props) + goal_prop
-    return f"{binders}{sequent}"
+    return f"{binders}{sequent}", encoder.uses_bv
+
+
+def lean_statement(obl: Obligation) -> str:
+    """The Lean statement text of an obligation (binders + sequent, no name
+    and no proof) - the recorded claim the BEq probe checks for faithfulness."""
+    statement, _uses_bv = _encode_statement(obl)
+    return statement
 
 
 def to_lean_theorem(obl: Obligation) -> str:
-    """Encode an obligation as a standalone Lean 4 theorem discharged by omega.
+    """Encode an obligation as a standalone Lean 4 theorem discharged by omega or bv_decide.
 
     Raises `UnsupportedTermError` for anything outside the subset (the caller
-    emits I7 `semantic-mismatch`; the obligation stays open). The binder list
-    is the sorted free-variable set with `var_sorts` driving Int/Bool; absent
-    sort info defaults to Int (the sequent convention).
+    emits I7 `semantic-mismatch`; the obligation stays open).
     """
     # Unsupported sorts on any *declared* variable fail loud even if the term
     # happens not to reference them, so the slice metrics stay honest.
     for name, sort in sorted(obl.sequent.var_sorts.items()):
-        if sort not in _LEAN_SORTS:
+        if _lean_sort_for(sort) is None:
             raise _unsupported(
                 f"variable {name!r} has unsupported sort {sort!r}",
                 Term(op="var", args=[name]),
             )
 
-    return f"theorem {theorem_name(obl)} : {lean_statement(obl)} := by omega"
+    statement, uses_bv = _encode_statement(obl)
+    if uses_bv:
+        return (
+            "import Std.Tactic.BVDecide\n\n"
+            f"theorem {theorem_name(obl)} : {statement} := by bv_decide"
+        )
+    return f"theorem {theorem_name(obl)} : {statement} := by omega"

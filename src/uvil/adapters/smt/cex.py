@@ -100,6 +100,18 @@ def _to_const(value: object) -> Term | None:
             return Term(op="const", args=[True])
         if value == "false":
             return Term(op="const", args=[False])
+        if value.startswith("#x") and len(value) > 2:
+            try:
+                hex_digits = value[2:]
+                return Term(op="bvconst", args=[int(hex_digits, 16), 4 * len(hex_digits)])
+            except ValueError:
+                return None
+        if value.startswith("#b") and len(value) > 2:
+            try:
+                bits = value[2:]
+                return Term(op="bvconst", args=[int(bits, 2), len(bits)])
+            except ValueError:
+                return None
         try:
             return Term(op="const", args=[int(value)])
         except ValueError:
@@ -120,6 +132,17 @@ def _to_const(value: object) -> Term | None:
             ):
                 return Term(op="const", args=[-inner.args[0]])
             return None
+        if (
+            len(value) == 3
+            and value[0] == "_"
+            and isinstance(value[1], str)
+            and isinstance(value[2], str)
+            and value[1].startswith("bv")
+        ):
+            try:
+                return Term(op="bvconst", args=[int(value[1][2:]), int(value[2])])
+            except ValueError:
+                return None
         if len(value) == 3 and value[0] == "/":
             num = _to_const(value[1])
             den = _to_const(value[2])
@@ -177,6 +200,8 @@ def term_model_value(term: Term) -> str:
         if isinstance(value, bool):
             return "true" if value else "false"
         return str(value)
+    if term.op == "bvconst" and len(term.args) == 2:
+        return f"{term.args[0]}#{term.args[1]}"
     return f"<{term.op}>"
 
 

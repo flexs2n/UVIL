@@ -162,6 +162,8 @@ def _infer_theories(var_sorts: dict[str, str], terms: list[Term]) -> list[str]:
             found.add("uvil.core.array@1")
         elif term.op.startswith("seq."):
             found.add("uvil.core.seq@1")
+        elif term.op.startswith("bv"):
+            found.add("uvil.core.bitvec@1")
         elif term.op == "const" and term.args:
             val = term.args[0]
             if isinstance(val, bool):

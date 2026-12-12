@@ -44,6 +44,29 @@ _SMT_OPS: dict[str, str] = {
     "seq.empty": "seq.empty",
     "seq.cons": "seq.cons",
     "seq.update": "seq.update",
+    "bvadd": "bvadd",
+    "bvsub": "bvsub",
+    "bvmul": "bvmul",
+    "bvneg": "bvneg",
+    "bvudiv": "bvudiv",
+    "bvurem": "bvurem",
+    "bvsdiv": "bvsdiv",
+    "bvsrem": "bvsrem",
+    "bvand": "bvand",
+    "bvor": "bvor",
+    "bvxor": "bvxor",
+    "bvnot": "bvnot",
+    "bvshl": "bvshl",
+    "bvlshr": "bvlshr",
+    "bvashr": "bvashr",
+    "bvult": "bvult",
+    "bvule": "bvule",
+    "bvugt": "bvugt",
+    "bvuge": "bvuge",
+    "bvslt": "bvslt",
+    "bvsle": "bvsle",
+    "bvsgt": "bvsgt",
+    "bvsge": "bvsge",
 }
 
 
@@ -151,6 +174,120 @@ def t_exists(name: str, sort: str, body: TermArg) -> Term:
     return _wrap("exists", name, sort, body)
 
 
+def bvconst(value: int, width: int) -> Term:
+    if isinstance(value, bool) or isinstance(width, bool) or width <= 0:
+        raise ValueError(
+            f"bvconst requires integer value and positive width, got {(value, width)!r}"
+        )
+    return Term(op="bvconst", args=[value % (1 << width), width])
+
+
+def t_bvadd(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvadd", a, b)
+
+
+def t_bvsub(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvsub", a, b)
+
+
+def t_bvmul(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvmul", a, b)
+
+
+def t_bvneg(a: TermArg) -> Term:
+    return _wrap("bvneg", a)
+
+
+def t_bvudiv(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvudiv", a, b)
+
+
+def t_bvurem(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvurem", a, b)
+
+
+def t_bvsdiv(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvsdiv", a, b)
+
+
+def t_bvsrem(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvsrem", a, b)
+
+
+def t_bvand(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvand", a, b)
+
+
+def t_bvor(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvor", a, b)
+
+
+def t_bvxor(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvxor", a, b)
+
+
+def t_bvnot(a: TermArg) -> Term:
+    return _wrap("bvnot", a)
+
+
+def t_bvshl(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvshl", a, b)
+
+
+def t_bvlshr(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvlshr", a, b)
+
+
+def t_bvashr(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvashr", a, b)
+
+
+def t_bvult(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvult", a, b)
+
+
+def t_bvule(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvule", a, b)
+
+
+def t_bvugt(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvugt", a, b)
+
+
+def t_bvuge(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvuge", a, b)
+
+
+def t_bvslt(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvslt", a, b)
+
+
+def t_bvsle(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvsle", a, b)
+
+
+def t_bvsgt(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvsgt", a, b)
+
+
+def t_bvsge(a: TermArg, b: TermArg) -> Term:
+    return _wrap("bvsge", a, b)
+
+
+def _render_bvconst(args: list[TermArg]) -> str:
+    if (
+        len(args) != 2
+        or not isinstance(args[0], int)
+        or isinstance(args[0], bool)
+        or not isinstance(args[1], int)
+        or isinstance(args[1], bool)
+        or args[1] <= 0
+    ):
+        raise ValueError(f"bvconst term requires (int, positive_width) arguments, got {args!r}")
+    val, width = args[0], args[1]
+    return f"(_ bv{val % (1 << width)} {width})"
+
+
 def _render_nonneg_float(value: float) -> str:
     if value == int(value):
         return f"{value:.1f}"
@@ -189,6 +326,8 @@ def to_smt(term: Term) -> str:
         if not args or not isinstance(args[0], (int, float, bool)):
             raise ValueError("const term requires a scalar argument")
         return _render_const(args[0])
+    if op == "bvconst":
+        return _render_bvconst(args)
     if op == "opaque":
         if len(args) != 2 or not all(isinstance(a, str) for a in args):
             raise ValueError("opaque term requires (ty, axiom_id) string arguments")

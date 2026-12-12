@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from ... import translate
 from ...artifacts.obligation import Obligation
-from ...artifacts.terms import _SMT_OPS, Term, _render_const, term_vars
+from ...artifacts.terms import _SMT_OPS, Term, _render_bvconst, _render_const, term_vars
 
 DEFAULT_LOGIC = "ALL"
 
@@ -45,6 +45,8 @@ def _render_term(term: Term, var_sorts: dict[str, str]) -> str:
         if not args or not isinstance(args[0], (int, float, bool)):
             raise ValueError("const term requires a scalar argument")
         return _render_const(args[0])
+    if op == "bvconst":
+        return _render_bvconst(args)
     if op == "opaque":
         if len(args) != 2 or not all(isinstance(a, str) for a in args):
             raise ValueError("opaque term requires (ty, axiom_id) string arguments")

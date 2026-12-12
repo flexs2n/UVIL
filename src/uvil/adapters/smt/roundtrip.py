@@ -92,6 +92,29 @@ class _Reconstructor:
             z3.Z3_OP_SEQ_LENGTH: "seq.len",
             z3.Z3_OP_SEQ_NTH: "seq.nth",
             z3.Z3_OP_SEQ_EMPTY: "seq.empty",
+            z3.Z3_OP_BADD: "bvadd",
+            z3.Z3_OP_BSUB: "bvsub",
+            z3.Z3_OP_BMUL: "bvmul",
+            z3.Z3_OP_BNEG: "bvneg",
+            z3.Z3_OP_BUDIV: "bvudiv",
+            z3.Z3_OP_BUREM: "bvurem",
+            z3.Z3_OP_BSDIV: "bvsdiv",
+            z3.Z3_OP_BSREM: "bvsrem",
+            z3.Z3_OP_BAND: "bvand",
+            z3.Z3_OP_BOR: "bvor",
+            z3.Z3_OP_BXOR: "bvxor",
+            z3.Z3_OP_BNOT: "bvnot",
+            z3.Z3_OP_BSHL: "bvshl",
+            z3.Z3_OP_BLSHR: "bvlshr",
+            z3.Z3_OP_BASHR: "bvashr",
+            z3.Z3_OP_ULT: "bvult",
+            z3.Z3_OP_ULEQ: "bvule",
+            z3.Z3_OP_UGT: "bvugt",
+            z3.Z3_OP_UGEQ: "bvuge",
+            z3.Z3_OP_SLT: "bvslt",
+            z3.Z3_OP_SLEQ: "bvsle",
+            z3.Z3_OP_SGT: "bvsgt",
+            z3.Z3_OP_SGEQ: "bvsge",
         }
 
     def sort_str(self, sort: Any) -> str:
@@ -122,6 +145,8 @@ class _Reconstructor:
             num = int(e.numerator().as_string())
             den = int(e.denominator().as_string())
             return Term(op="const", args=[num / den])
+        if z3.is_bv_value(e):
+            return Term(op="bvconst", args=[int(e.as_long()), int(e.size())])
         if kind == z3.Z3_OP_UNINTERPRETED and e.num_args() == 0:
             name = e.decl().name()
             self.var_sorts[name] = self.sort_str(e.sort())
