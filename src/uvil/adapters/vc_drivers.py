@@ -31,6 +31,7 @@ from .verus.importer import (
     import_verus,
     verify_verus_version,
 )
+from .verus.vir import import_verus_smt_logs
 
 
 def _error_result(filename: str, kind: str, message: str, line: int | None = None) -> ImportResult:
@@ -84,7 +85,7 @@ def _import_smt2_path(path: Path, *, allow_raw: bool) -> ImportResult:
 
 def _import_verus_vcs(path: Path, *, allow_raw: bool, extra_args: Sequence[str]) -> ImportResult:
     if path.suffix.lower() == ".smt2" or path.is_dir():
-        return _import_smt2_path(path, allow_raw=allow_raw)
+        return import_verus_smt_logs(path, allow_raw=allow_raw)
     source = path.read_text(encoding="utf-8", errors="replace")
     subset_res = import_verus(source, filename=path.name)
     if subset_res.ok and subset_res.procedures:
@@ -114,15 +115,7 @@ def _import_verus_vcs(path: Path, *, allow_raw: bool, extra_args: Sequence[str])
         if not smt_files:
             msg = (proc.stderr or proc.stdout).strip() or "verus emitted no .smt2 VC logs"
             return _error_result(path.name, "parse", msg)
-        parts = [
-            import_smt2_session(
-                f.read_text(encoding="utf-8", errors="replace"),
-                filename=f"{path.name}:{f.name}",
-                allow_raw=allow_raw,
-            )
-            for f in smt_files
-        ]
-        return _merge_import_results(path.name, parts)
+        return import_verus_smt_logs(log_dir, allow_raw=allow_raw)
 
 
 def _import_esbmc_vcs(path: Path, *, allow_raw: bool, extra_args: Sequence[str]) -> ImportResult:

@@ -27,6 +27,7 @@ from .importer import (
     import_verus,
     verus_verify,
 )
+from .vir import VerusFunctionMeta, import_verus_smt_logs, parse_verus_vir
 
 __all__ = [
     "PINNED_VERUS_COMMIT",
@@ -36,9 +37,12 @@ __all__ = [
     "VERUS_ENV_VAR",
     "VERUS_REPO",
     "VERUS_TARGET_PROFILE",
+    "VerusFunctionMeta",
     "VerusImportError",
     "VerusRunResult",
     "find_verus",
     "import_verus",
+    "import_verus_smt_logs",
+    "parse_verus_vir",
     "verus_verify",
 ]

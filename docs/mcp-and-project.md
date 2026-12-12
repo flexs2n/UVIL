@@ -51,7 +51,7 @@ uvil verify --changed --sarif uvil.sarif
 Key capabilities:
 - **Multi-language discovery**: automatically discovers `.bpl`, `.dfy`, `.st`, `.smt2`, Verus `.rs` (`verus!` blocks in `Cargo.toml` repos), and C harnesses (`compile_commands.json` `-I`/`-D` flags supported).
 - **Git-aware incremental checking**: `--changed` or `--git-ref origin/main` filters discovery to modified/untracked files while `oblid:` caching skips unchanged obligations across edits.
-- **Real verifier VC dumps (`uvil import-vc` & `--dafny-mode auto`)**: slices stateful `push`/`pop`/`reset`/`check-sat` `.smt2` logs into stateless VCs. Core-AST VCs remain compatible with Lean 4 / Isabelle / roundtrip; non-core theories (uninterpreted functions, datatypes, bitvectors) travel as SHA-256-pinned `model:smtlib2-raw.v1` passthrough obligations without fabricating ITP guarantees.
+- **Real verifier VC dumps (`uvil import-vc` & `--dafny-mode auto`)**: slices stateful `push`/`pop`/`reset`/`check-sat` `.smt2` logs into stateless VCs (including Verus `--log smt` + VIR metadata via `uvil import-vc --format verus`). Scalar LIA, fixed-width `BitVec`, Int `Array`, and `Seq` VCs lower into core-AST obligations compatible with Lean 4 (`omega` / `bv_decide` / `grind`), Isabelle, and roundtrip; uninterpreted functions and datatypes travel as SHA-256-pinned `model:smtlib2-raw.v1` passthrough obligations without fabricating ITP guarantees.
 - **SMT proof certificates (`--proofs`) & Lean escalation (`--escalate-lean`)**:
   - `z3`: extracts and structurally audits `z3-proof-sexpr` payloads (`checker.independent=False`, honest G1).
   - `cvc5`: extracts Alethe proofs and checks them with pinned `carcara` (`UVIL_CARCARA`, `checker.independent=True` + replayable via `uvil attest`).

@@ -45,7 +45,7 @@ flowchart LR
 
   subgraph Backends["Verification Backends"]
     Z3["Z3 / cvc5\n(G1 verdicts + Alethe/Carcara proofs)"]
-    LEAN["Lean 4 + Pantograph\n(G1/G2 kernel proofs)"]
+    LEAN["Lean 4 + Pantograph\n(G1/G2 kernel proofs: omega / bv_decide / grind)"]
     ISA["Isabelle2025\n(G1/G2 HOL proofs)"]
     ESBMC["ESBMC v8.5\n(bounded C traces)"]
   end
@@ -103,7 +103,7 @@ All external backends are optional and **skip-if-absent**; present tools with mi
 | Pantograph REPL | Warm Lean session pool (v2) | `lean/pool/` | `UVIL_PANTOGRAPH` |
 | Isabelle/HOL | HOL-twin attestation + BEq | `Isabelle2025` | `UVIL_ISABELLE` |
 | Strata | Dialect `.st` frontend | `90f211c4` / `83dbf6f` | `UVIL_STRATA` |
-| Verus | Rust/Verus scalar frontend | `0.2026.09.06.8dea4a2` | `UVIL_VERUS` |
+| Verus | Rust/Verus frontend + VIR/`--log smt` VC ingestion | `0.2026.09.06.8dea4a2` | `UVIL_VERUS` |
 
 ## Documentation
 
