@@ -8,6 +8,7 @@ UVIL ships a zero-dependency MCP JSON-RPC 2.0 server over stdio:
 
 ```sh
 uvil mcp --print-config
+uvil mcp --print-config --mode uvx
 uvil mcp --state .uvil
 ```
 

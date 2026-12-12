@@ -216,6 +216,15 @@ def test_cli_doctor_and_mcp_print_config_and_check_json(tmp_path: Path, monkeypa
     assert cfg.exit_code == 0, cfg.output
     assert "uvil" in json.loads(cfg.output)["mcpServers"]
 
+    uvx_cfg = runner.invoke(app, ["mcp", "--print-config", "--mode", "uvx"])
+    assert uvx_cfg.exit_code == 0, uvx_cfg.output
+    uvx_json = json.loads(uvx_cfg.output)["mcpServers"]["uvil"]
+    assert uvx_json["command"] == "uvx"
+    assert "uvil[smt]" in uvx_json["args"]
+
+    bad_cfg = runner.invoke(app, ["mcp", "--print-config", "--mode", "invalid"])
+    assert bad_cfg.exit_code != 0
+
     bpl = tmp_path / "p.bpl"
     bpl.write_text(FIXED_BOOGIE, encoding="utf-8")
     chk = runner.invoke(app, ["check", str(bpl), "--proofs", "--json"])

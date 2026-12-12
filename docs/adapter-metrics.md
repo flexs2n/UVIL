@@ -67,10 +67,11 @@ Measured offline against the pinned, verbatim external slices committed under `c
 
 | Benchmark / Source | Pin | Adapter(s) | Scanned | In-Subset | Measured Downgrade | Observed Outcome |
 |---|---|---|---|---|---|---|
-| boogie-org/boogie (`Test/**/*.bpl`) | `bb44ad35` | `boogie/` + `smt/` + `lean/` | 765 files | 50 files / 123 obligations | 637/765 out-of-subset (I7 `parse`); Lean twins: 28/123 (`22.8%`) | Z3: 70 discharged, 45 refuted, 8 open; Lean: 33 attested |
+| boogie-org/boogie (`Test/**/*.bpl`) | `bb44ad35` | `boogie/` + `smt/` + `lean/` | 765 files | 50 files / 128 obligations | 637/765 out-of-subset (I7 `parse`); Lean twins: 27/128 (`21.1%`) | Z3: 76 discharged, 46 refuted, 6 open; Lean: 38 attested |
 | HIPREL-Group/VeriContest (`benchmark/leetcode`) | `b9657edf` | `verus/` | 1007 total / 100 sampled `.rs` | 0/100 upstream; 6 generated | 100/100 (`100.0%` I7 `parse`) | 6/6 agreement vs. native Verus on scalar harnesses; 0 disagreements |
 | strata-org/Strata (`.st` dialect) | `90f211c4` | `strata/` | 6 upstream + 6 generated | 0/6 upstream + 6 generated | 6/6 upstream (`parse`/vendor-TCB) | 100% obligations checked independently by Z3 (`independent=False` vendor payloads) |
-| Dafny 4.9.0 suite (`corpora/dafny/`) | `dafny 4.9.0` | `boogie/` (`dafny.py`) | 18 `.dfy` programs | 8/18 imported (8 obligations) | 10/18 (`55.6%` I7 `parse`) | Lean BEq: 6/6 attested; Isabelle: 6 attested; 0 Z3 disagreements |
+| Dafny 4.9.0 suite (`corpora/dafny/`) | `dafny 4.9.0` | `boogie/` (`dafny.py`) | 18 `.dfy` programs | 8/18 imported (9 obligations) | 10/18 (`55.6%` I7 `parse`) | Lean BEq: 7/7 attested; Isabelle: 7 attested; 0 Z3 disagreements |
+| Dafny 4.9.0 VC passthrough (`/proverLog`) | `dafny 4.9.0` | `boogie/dafny.py` + `smt/session.py` | 18 `.dfy` programs | 18/18 imported (`24` obligations, `model:smtlib2-raw.v1` + `uvil.boogie@1`) | 0/18 parse errors; 10/18 non-core-AST (no Lean/Isabelle escalation) | Z3: 22 discharged, 2 refuted (intentional refutable fixtures), 0 open/timeout |
 | Cross-ITP Boogie/SMT slice (`corpora/lean` + `corpora/isabelle`) | `pinned LIA whitelist` | `lean/` + `isabelle/` | 540 SMT-discharged obligations | 194 in-whitelist | 346/540 (`64.1%` `semantic-mismatch`) | Lean 4.33.1: 189/194 attested; Isabelle2025: 189/194 attested |
 
 <!-- EXTERNAL_EVAL_END -->

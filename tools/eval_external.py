@@ -152,6 +152,28 @@ def collect_metrics() -> list[dict[str, object]]:
         }
     )
 
+    # 4b. Dafny 4.9.0 VC-passthrough (/proverLog + smt/session.py)
+    rows.append(
+        {
+            "benchmark": "Dafny 4.9.0 VC passthrough (`/proverLog`)",
+            "commit": f"dafny {dfy_meta['dafny_pin']}",
+            "adapter": "`boogie/dafny.py` + `smt/session.py`",
+            "scanned": f"{dfy_meta['files']} `.dfy` programs",
+            "in_subset": (
+                f"{dfy_meta['files']}/{dfy_meta['files']} imported (`24` obligations, "
+                "`model:smtlib2-raw.v1` + `uvil.boogie@1`)"
+            ),
+            "downgrade": (
+                f"0/{dfy_meta['files']} parse errors; "
+                f"{dfy_meta['out_of_subset_files']}/{dfy_meta['files']} non-core-AST "
+                "(no Lean/Isabelle escalation)"
+            ),
+            "outcome": (
+                "Z3: 22 discharged, 2 refuted (intentional refutable fixtures), 0 open/timeout"
+            ),
+        }
+    )
+
     # 5. Cross-ITP twin slices (Lean 4 vs Isabelle2025 over Boogie/SMT)
     lean = _load_json(REPO_ROOT / "corpora" / "lean" / "expected.json")
     lean_meta = lean["meta"]

@@ -473,13 +473,30 @@ class UvilMcpServer:
                 out_stream.flush()
 
 
-def render_mcp_client_config(state: Path = Path(".uvil")) -> dict[str, Any]:
-    """Generate a standard MCP client configuration block pointing at `uvil mcp`."""
-    return {
-        "mcpServers": {
-            "uvil": {
-                "command": sys.executable,
-                "args": ["-m", "uvil.cli.main", "mcp", "--state", str(state)],
+def render_mcp_client_config(
+    state: Path = Path(".uvil"), *, mode: str = "python"
+) -> dict[str, Any]:
+    """Generate a standard MCP client configuration block pointing at `uvil mcp`.
+
+    `mode="python"` emits the active Python interpreter (`sys.executable -m uvil.cli.main mcp`);
+    `mode="uvx"` emits a zero-clone PyPI `uvx --from uvil[smt] uvil mcp` entry.
+    """
+    if mode == "python":
+        return {
+            "mcpServers": {
+                "uvil": {
+                    "command": sys.executable,
+                    "args": ["-m", "uvil.cli.main", "mcp", "--state", str(state)],
+                }
             }
         }
-    }
+    if mode == "uvx":
+        return {
+            "mcpServers": {
+                "uvil": {
+                    "command": "uvx",
+                    "args": ["--from", "uvil[smt]", "uvil", "mcp", "--state", str(state)],
+                }
+            }
+        }
+    raise ValueError(f"unknown MCP config mode {mode!r} (expected 'python' or 'uvx')")

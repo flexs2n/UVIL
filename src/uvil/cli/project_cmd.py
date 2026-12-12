@@ -139,13 +139,23 @@ def mcp_cmd(
         "--print-config",
         help="Print standard MCP client configuration JSON and exit.",
     ),
+    mode: str = typer.Option(
+        "python",
+        "--mode",
+        help="Client command mode for --print-config: python (local env) or uvx (PyPI).",
+    ),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
     """Start the UVIL Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio."""
     from ..mcp_server import UvilMcpServer, render_mcp_client_config
 
     if print_config:
-        typer.echo(json.dumps(render_mcp_client_config(state=_store_dir(state)), indent=2))
+        try:
+            cfg = render_mcp_client_config(state=_store_dir(state), mode=mode)
+        except ValueError as e:
+            err.print(f"[red]error[/red] {e}")
+            raise typer.Exit(code=1) from e
+        typer.echo(json.dumps(cfg, indent=2))
         return
     server = UvilMcpServer(state=_store_dir(state))
     server.serve_stdio()

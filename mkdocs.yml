@@ -54,12 +54,14 @@ nav:
   - Home: index.md
   - Getting Started: getting-started.md
   - AI Agents & Project Workflows: mcp-and-project.md
+  - CI Action & uvx Setup: ci-action.md
   - Architecture: architecture.md
   - Examples: examples.md
   - Design Spec: draft.md
   - Schemas: schemas.md
   - Evidence:
       - Adapter Metrics & External Eval: adapter-metrics.md
+      - AI Agent Wedge Evaluation: agent-wedge-report.md
       - Mutation Report: mutation-report.md
       - Experiment Record: EXPERIMENTS.md
   - ADRs:

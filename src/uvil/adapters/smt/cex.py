@@ -12,11 +12,61 @@ from ...artifacts import Counterexample, Obligation
 from ...artifacts.counterexample import BackendWitness, SharedRender
 from ...artifacts.terms import Term
 from .._common import UNVERIFIED_PREFIX
+from .session import is_raw_smt2_obligation
+from .source_map import backmap_valuation, needs_source_backmap
+
+
+def _tokenize_model(text: str) -> list[str]:
+    """Tokenize an SMT-LIB2 model preserving `(`, `)`, `|quoted|`, and string literals."""
+    tokens: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
+            i += 1
+            continue
+        if c == ";":
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if c in ("(", ")"):
+            tokens.append(c)
+            i += 1
+            continue
+        if c == "|":
+            j = i + 1
+            while j < n and text[j] != "|":
+                j += 1
+            if j < n:
+                j += 1
+            tokens.append(text[i:j])
+            i = j
+            continue
+        if c == '"':
+            j = i + 1
+            while j < n:
+                if text[j] == '"' and j + 1 < n and text[j + 1] == '"':
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    j += 1
+                    break
+                j += 1
+            tokens.append(text[i:j])
+            i = j
+            continue
+        j = i + 1
+        while j < n and text[j] not in " \t\r\n()":
+            j += 1
+        tokens.append(text[i:j])
+        i = j
+    return tokens
 
 
 def _parse_sexpr(text: str) -> list[object]:
     """Tokenize/parse the (define-fun name () Sort Value) entries of a model."""
-    tokens = text.replace("(", " ( ").replace(")", " ) ").split()
+    tokens = _tokenize_model(text)
     entries: list[object] = []
     stack: list[list[object]] = []
     current: list[object] = entries
@@ -103,7 +153,11 @@ def parse_model_valuation(model_text: str) -> dict[str, Term]:
 
 
 def build_counterexample(obl: Obligation, model_text: str) -> Counterexample:
-    valuation = parse_model_valuation(model_text)
+    raw_valuation = parse_model_valuation(model_text)
+    if is_raw_smt2_obligation(obl) or needs_source_backmap(raw_valuation):
+        valuation, _mapping = backmap_valuation(raw_valuation)
+    else:
+        valuation = raw_valuation
     summary = "\n".join(f"{name} = {term_model_value(term)}" for name, term in valuation.items())
     return Counterexample(
         obligation_ref=_obligation_ref(obl),

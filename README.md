@@ -109,6 +109,8 @@ All external backends are optional and **skip-if-absent**; present tools with mi
 
 - [Getting Started & CLI Reference](docs/getting-started.md)
 - [AI Agents (MCP/HTTP) & Project Workflows](docs/mcp-and-project.md)
+- [CI Action & `uvx` Setup](docs/ci-action.md)
+- [AI Agent Wedge Evaluation (Untrusted Specs & Cache Speedup)](docs/agent-wedge-report.md)
 - [Architecture & Design Goals](docs/architecture.md)
 - [Walk-through Examples & Incremental Replay](docs/examples.md)
 - [Technical Design Specification (`docs/draft.md`)](docs/draft.md)

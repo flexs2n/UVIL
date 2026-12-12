@@ -30,7 +30,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ...artifacts.terms import Term
     from .._common import ImportResult
+    from ..smt.source_map import DafnySourceError
 
 # Recorded at install time per docs/decisions/0002-tool-pinning.md.
 # Install: dotnet tool install --global Dafny --version <PIN>
@@ -148,7 +150,8 @@ class DafnyFrontend:
 
         Dafny returns non-zero when a Dafny assertion is refuted even after writing
         the complete prover log, so we treat an existing non-empty log file as a
-        successful VC extraction.
+        successful VC extraction. Uses `/normalizeNames:0` to preserve source
+        variable names in the SMT-LIB2 stream.
         """
         if not self.available():
             raise DafnyNotInstalled(self.executable)
@@ -159,6 +162,7 @@ class DafnyFrontend:
                 [
                     self.executable,
                     "/compile:0",
+                    "/normalizeNames:0",
                     f"/proverLog:{out}",
                     str(dfy_path),
                 ],
@@ -172,6 +176,47 @@ class DafnyFrontend:
             raise DafnyTranslateError(
                 proc.stderr.strip() or proc.stdout.strip() or "no SMT-LIB2 prover log emitted"
             )
+
+    def dump_prover_log_with_hints(
+        self, dfy_path: Path
+    ) -> tuple[str, list[DafnySourceError], dict[str, Term]]:
+        """Run Dafny `/proverLog` + `/mv` and return `(smt2_text, source_errors, mv_valuation)`."""
+        from ..smt.source_map import parse_dafny_diagnostics, parse_dafny_mv
+
+        if not self.available():
+            raise DafnyNotInstalled(self.executable)
+        self.version()
+        with tempfile.TemporaryDirectory(prefix="uvil-dafny-smt2-") as tmp:
+            out = Path(tmp) / "prover.smt2"
+            mv_path = Path(tmp) / "model.mv"
+            proc = subprocess.run(
+                [
+                    self.executable,
+                    "/compile:0",
+                    "/normalizeNames:0",
+                    f"/proverLog:{out}",
+                    f"/mv:{mv_path}",
+                    str(dfy_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            if not (out.exists() and out.stat().st_size > 0):
+                raise DafnyTranslateError(
+                    proc.stderr.strip() or proc.stdout.strip() or "no SMT-LIB2 prover log emitted"
+                )
+            smt2_text = out.read_text(encoding="utf-8")
+            errors = parse_dafny_diagnostics(
+                (proc.stdout or "") + "\n" + (proc.stderr or ""), fallback_file=dfy_path.name
+            )
+            mv_val = (
+                parse_dafny_mv(mv_path.read_text(encoding="utf-8", errors="replace"))
+                if mv_path.exists()
+                else {}
+            )
+            return smt2_text, errors, mv_val
 
     def extract_vcs(self, dfy_path: Path, *, allow_raw: bool = True) -> ImportResult:
         """Extract all Dafny VCs via `/proverLog` and ingest via `import_smt2_session`."""

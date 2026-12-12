@@ -335,41 +335,63 @@ def discover_targets(
     return filtered, cc_flags
 
 
-def _import_single_file(path: Path, *, dafny_mode: str, c_flags: Sequence[str]) -> ImportResult:
+def _import_single_file(
+    path: Path, *, dafny_mode: str, c_flags: Sequence[str]
+) -> tuple[ImportResult, int | None]:
     ext = path.suffix.lower()
     if ext == ".bpl":
-        return import_boogie(path.read_text(encoding="utf-8", errors="replace"), filename=path.name)
+        return (
+            import_boogie(path.read_text(encoding="utf-8", errors="replace"), filename=path.name),
+            None,
+        )
     if ext == ".st":
-        return import_strata(path.read_text(encoding="utf-8", errors="replace"), filename=path.name)
+        return (
+            import_strata(path.read_text(encoding="utf-8", errors="replace"), filename=path.name),
+            None,
+        )
     if ext == ".smt2":
-        return import_smt2_session(
-            path.read_text(encoding="utf-8", errors="replace"),
-            filename=path.name,
-            allow_raw=True,
+        return (
+            import_smt2_session(
+                path.read_text(encoding="utf-8", errors="replace"),
+                filename=path.name,
+                allow_raw=True,
+            ),
+            None,
         )
     if ext == ".rs":
-        return import_vc_source(path, source_format="verus", allow_raw=True)
+        return import_vc_source(path, source_format="verus", allow_raw=True), None
     if ext == ".c":
         c_res = import_c(path.read_text(encoding="utf-8", errors="replace"), filename=path.name)
         if c_res.ok and c_res.harnesses:
             from .adapters._common import ProcedureImport
 
-            return ImportResult(
-                filename=path.name,
-                procedures={
-                    h.name: ProcedureImport(
-                        name=h.name, program=h.program, spec=h.spec, obligations=h.obligations
-                    )
-                    for h in c_res.harnesses
-                },
+            return (
+                ImportResult(
+                    filename=path.name,
+                    procedures={
+                        h.name: ProcedureImport(
+                            name=h.name, program=h.program, spec=h.spec, obligations=h.obligations
+                        )
+                        for h in c_res.harnesses
+                    },
+                ),
+                None,
             )
         if c_flags:
-            return import_vc_source(path, source_format="esbmc", allow_raw=True, extra_args=c_flags)
-        return ImportResult(filename=path.name, diagnostics=list(c_res.diagnostics))
+            return (
+                import_vc_source(path, source_format="esbmc", allow_raw=True, extra_args=c_flags),
+                None,
+            )
+        return ImportResult(filename=path.name, diagnostics=list(c_res.diagnostics)), None
     if ext == ".dfy":
         frontend = DafnyFrontend()
         if dafny_mode == "prover-log":
-            return import_vc_source(path, source_format="dafny", allow_raw=True)
+            smt2_text, dfy_errors, _mv = frontend.dump_prover_log_with_hints(path)
+            hint_line = dfy_errors[0].line if dfy_errors else None
+            return (
+                import_smt2_session(smt2_text, filename=path.name, allow_raw=True),
+                hint_line,
+            )
         try:
             boogie_text = frontend.translate(path)
             sliced, _dropped = subset_slice(boogie_text)
@@ -378,38 +400,50 @@ def _import_single_file(path: Path, *, dafny_mode: str, c_flags: Sequence[str]) 
             kind: DiagnosticKind = (
                 "semantic-mismatch" if isinstance(e, DafnyVersionMismatch) else "parse"
             )
-            return ImportResult(
-                filename=path.name,
-                diagnostics=[
-                    Diagnostic(
-                        obligation_ref=None,
-                        kind=kind,
-                        loc=Loc(file=path.name),
-                        native_message=str(e),
-                    )
-                ],
-            )
-        except (DafnyTranslateError, BoogieParseError) as e:
-            if dafny_mode == "subset":
-                return ImportResult(
+            return (
+                ImportResult(
                     filename=path.name,
                     diagnostics=[
                         Diagnostic(
                             obligation_ref=None,
-                            kind="parse",
+                            kind=kind,
                             loc=Loc(file=path.name),
                             native_message=str(e),
                         )
                     ],
+                ),
+                None,
+            )
+        except (DafnyTranslateError, BoogieParseError) as e:
+            if dafny_mode == "subset":
+                return (
+                    ImportResult(
+                        filename=path.name,
+                        diagnostics=[
+                            Diagnostic(
+                                obligation_ref=None,
+                                kind="parse",
+                                loc=Loc(file=path.name),
+                                native_message=str(e),
+                            )
+                        ],
+                    ),
+                    None,
                 )
-            return import_vc_source(path, source_format="dafny", allow_raw=True)
+            smt2_text, dfy_errors, _mv = frontend.dump_prover_log_with_hints(path)
+            hint_line = dfy_errors[0].line if dfy_errors else None
+            return import_smt2_session(smt2_text, filename=path.name, allow_raw=True), hint_line
 
         if subset_res.ok and subset_res.procedures:
-            return subset_res
+            return subset_res, None
         if dafny_mode == "auto":
-            return import_vc_source(path, source_format="dafny", allow_raw=True)
-        return subset_res
-    return import_verus(path.read_text(encoding="utf-8", errors="replace"), filename=path.name)
+            smt2_text, dfy_errors, _mv = frontend.dump_prover_log_with_hints(path)
+            hint_line = dfy_errors[0].line if dfy_errors else None
+            return import_smt2_session(smt2_text, filename=path.name, allow_raw=True), hint_line
+        return subset_res, None
+    return import_verus(
+        path.read_text(encoding="utf-8", errors="replace"), filename=path.name
+    ), None
 
 
 @dataclass
@@ -543,6 +577,7 @@ def verify_project(
     ledger.path.touch(exist_ok=True)
 
     file_reports: dict[str, FileVerificationReport] = {}
+    file_hint_lines: dict[str, int] = {}
     obl_to_file: dict[str, str] = {}
     all_obligations: list[Obligation] = []
     all_raw_scripts: dict[str, str] = {}
@@ -554,9 +589,11 @@ def verify_project(
             rel_str = target.as_posix()
         rep = FileVerificationReport(path=rel_str)
         file_reports[rel_str] = rep
-        imported = _import_single_file(
+        imported, hint_line = _import_single_file(
             target, dafny_mode=eff_dafny_mode, c_flags=cc_flags.get(target, ())
         )
+        if hint_line is not None:
+            file_hint_lines[rel_str] = hint_line
         for diag in imported.diagnostics:
             rep.diagnostics.append(to_common_json(diag))
         for proc in imported.procedures.values():
@@ -651,7 +688,14 @@ def verify_project(
             for cex in cex_by_obl.get(verdict.obligation_ref, []):
                 rep.counterexamples.append(to_common_json(cex))
             for diag in diag_by_obl.get(verdict.obligation_ref, []):
-                rep.diagnostics.append(to_common_json(diag))
+                diag_json = to_common_json(diag)
+                if (
+                    rel_str in file_hint_lines
+                    and isinstance(diag_json.get("loc"), dict)
+                    and diag_json["loc"].get("line") is None
+                ):
+                    diag_json["loc"]["line"] = file_hint_lines[rel_str]
+                rep.diagnostics.append(diag_json)
             for _proof in proof_by_obl.get(verdict.obligation_ref, []):
                 rep.proofs += 1
                 report.proofs += 1

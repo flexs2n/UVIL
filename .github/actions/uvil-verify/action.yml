@@ -1,0 +1,141 @@
+name: "UVIL Verify"
+description: "Run incremental multi-language verification with UVIL, emit SARIF 2.1.0, and write a GitHub Step Summary."
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  paths:
+    description: "Optional space-separated files or directories to verify (defaults to project root)."
+    required: false
+    default: ""
+  root:
+    description: "Project root containing uvil.toml (default: .)."
+    required: false
+    default: "."
+  changed:
+    description: "Only verify git-modified/untracked files (true/false)."
+    required: false
+    default: "false"
+  git-ref:
+    description: "Verify files changed relative to this git ref (e.g. origin/main)."
+    required: false
+    default: ""
+  backend:
+    description: "SMT backend override (z3 or cvc5)."
+    required: false
+    default: "z3"
+  dafny-mode:
+    description: "Dafny ingestion mode: auto, subset, or prover-log."
+    required: false
+    default: "auto"
+  proofs:
+    description: "Extract solver proof objects (true/false)."
+    required: false
+    default: "false"
+  escalate-lean:
+    description: "Escalate discharged core-AST obligations to Lean 4 (true/false)."
+    required: false
+    default: "false"
+  strict:
+    description: "Fail the workflow on open/timeout obligations too (true/false)."
+    required: false
+    default: "false"
+  sarif-file:
+    description: "Output path for SARIF 2.1.0 report."
+    required: false
+    default: "uvil.sarif"
+  upload-sarif:
+    description: "Upload SARIF to GitHub Code Scanning (true/false)."
+    required: false
+    default: "false"
+  python-version:
+    description: "Python version to provision."
+    required: false
+    default: "3.12"
+  uvil-spec:
+    description: "Pip package spec to install (e.g. 'uvil[smt]' or '.[smt]')."
+    required: false
+    default: "uvil[smt]"
+
+outputs:
+  json-report:
+    description: "Path to the generated uvil verify JSON report."
+    value: ${{ steps.run_uvil.outputs.json_report }}
+  sarif-file:
+    description: "Path to the generated SARIF 2.1.0 file."
+    value: ${{ steps.run_uvil.outputs.sarif_file }}
+  discharged:
+    description: "Number of discharged obligations."
+    value: ${{ steps.run_uvil.outputs.discharged }}
+  refuted:
+    description: "Number of refuted obligations."
+    value: ${{ steps.run_uvil.outputs.refuted }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install UVIL
+      shell: bash
+      run: python -m pip install --upgrade pip && pip install "${{ inputs.uvil-spec }}"
+
+    - name: Run UVIL verify
+      id: run_uvil
+      shell: bash
+      run: |
+        set +e
+        ARGS=(verify --root "${{ inputs.root }}" --backend "${{ inputs.backend }}" --dafny-mode "${{ inputs.dafny-mode }}" --sarif "${{ inputs.sarif-file }}" --json)
+        if [ "${{ inputs.changed }}" = "true" ]; then
+          ARGS+=(--changed)
+        fi
+        if [ -n "${{ inputs.git-ref }}" ]; then
+          ARGS+=(--git-ref "${{ inputs.git-ref }}")
+        fi
+        if [ "${{ inputs.proofs }}" = "true" ]; then
+          ARGS+=(--proofs)
+        fi
+        if [ "${{ inputs.escalate-lean }}" = "true" ]; then
+          ARGS+=(--escalate-lean)
+        fi
+        if [ "${{ inputs.strict }}" = "true" ]; then
+          ARGS+=(--strict)
+        fi
+        if [ -n "${{ inputs.paths }}" ]; then
+          # shellcheck disable=SC2206
+          EXTRA=(${{ inputs.paths }})
+          ARGS+=("${EXTRA[@]}")
+        fi
+
+        REPORT_FILE="uvil-report.json"
+        uvil "${ARGS[@]}" > "$REPORT_FILE"
+        EXIT_CODE=$?
+
+        python - "$REPORT_FILE" "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" <<'PY'
+        import json, sys
+        from pathlib import Path
+
+        report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        summary = report.get("summary", {})
+        with open(sys.argv[2], "a", encoding="utf-8") as out:
+            out.write(f"json_report={sys.argv[1]}\n")
+            out.write(f"sarif_file={report.get('sarif_file', '')}\n")
+            out.write(f"discharged={summary.get('discharged', 0)}\n")
+            out.write(f"refuted={summary.get('refuted', 0)}\n")
+        with open(sys.argv[3], "a", encoding="utf-8") as md:
+            md.write("### UVIL Verification Summary\n\n")
+            md.write("| Metric | Count |\n|---|---|\n")
+            for k in ("files", "obligations", "discharged", "refuted", "open", "timeout", "reused", "recomputed", "proofs", "lean_attested"):
+                md.write(f"| {k} | {summary.get(k, 0)} |\n")
+        PY
+        exit $EXIT_CODE
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: always() && inputs.upload-sarif == 'true' && hashFiles(inputs.sarif-file) != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
