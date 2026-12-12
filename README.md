@@ -33,6 +33,7 @@ flowchart LR
     C["C Subset (.c)\nESBMC harness"]
     S["Strata (.st)"]
     V["Verus (.rs)"]
+    SMT["SMT-LIB2 Sessions & VC Dumps\n(.smt2 / Dafny / Verus / ESBMC)"]
   end
 
   subgraph Core["UVIL Interchange Core"]
@@ -43,14 +44,21 @@ flowchart LR
   end
 
   subgraph Backends["Verification Backends"]
-    Z3["Z3 / cvc5\n(G1 solver verdicts)"]
+    Z3["Z3 / cvc5\n(G1 verdicts + Alethe/Carcara proofs)"]
     LEAN["Lean 4 + Pantograph\n(G1/G2 kernel proofs)"]
     ISA["Isabelle2025\n(G1/G2 HOL proofs)"]
     ESBMC["ESBMC v8.5\n(bounded C traces)"]
   end
 
+  subgraph Interfaces["Agent & Project Interfaces"]
+    MCP["MCP Server (`uvil mcp`)"]
+    HTTP["HTTP JSON API (`uvil serve`)"]
+    PROJ["Project Runner (`uvil verify`, SARIF)"]
+  end
+
   Frontends --> IR
   Core <--> Backends
+  Core <--> Interfaces
 ```
 
 Core invariants:
@@ -86,10 +94,11 @@ All external backends are optional and **skip-if-absent**; present tools with mi
 
 | Tool | Role | Pin | Activation |
 |---|---|---|---|
-| `z3-solver` | Primary SMT backend | `5.1.0.0` | `pip install -e ".[smt]"` |
+| `z3-solver` | Primary SMT backend (+ Z3 proof audit) | `5.1.0.0` | `pip install -e ".[smt]"` |
 | `elan` / Lean 4 | Kernel-attested twins + certificates | `leanprover/lean4:v4.33.1` | `PATH` or `~/.elan/bin` |
-| Dafny | Dafny-to-Boogie frontend | `4.9.0` | `PATH` |
-| cvc5 | Secondary SMT backend | `1.2.1` | `UVIL_CVC5` |
+| Dafny | Dafny Boogie + `/proverLog` VC extraction | `4.9.0` | `PATH` |
+| cvc5 | Secondary SMT backend (Alethe proofs) | `1.2.1` | `UVIL_CVC5` |
+| Carcara | Independent Alethe proof checker | `1.1.0` | `UVIL_CARCARA` / `PATH` |
 | ESBMC | Bounded C model checker | `v8.5` (`8.5.0`) | `UVIL_ESBMC` / `PATH` |
 | Pantograph REPL | Warm Lean session pool (v2) | `lean/pool/` | `UVIL_PANTOGRAPH` |
 | Isabelle/HOL | HOL-twin attestation + BEq | `Isabelle2025` | `UVIL_ISABELLE` |
@@ -99,6 +108,7 @@ All external backends are optional and **skip-if-absent**; present tools with mi
 ## Documentation
 
 - [Getting Started & CLI Reference](docs/getting-started.md)
+- [AI Agents (MCP/HTTP) & Project Workflows](docs/mcp-and-project.md)
 - [Architecture & Design Goals](docs/architecture.md)
 - [Walk-through Examples & Incremental Replay](docs/examples.md)
 - [Technical Design Specification (`docs/draft.md`)](docs/draft.md)

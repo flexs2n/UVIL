@@ -73,3 +73,16 @@ uvil record-translator
 uvil guarantees --emit --certify
 uvil ledger verify
 ```
+
+## AI Agents & Project Verification
+
+```sh
+uvil init --project
+uvil doctor --json
+uvil verify --changed --sarif uvil.sarif
+uvil mcp --print-config
+uvil serve --port 8765
+python examples/mcp_agent_demo.py
+```
+
+See [AI Agents (MCP & HTTP) and Project Workflows](mcp-and-project.md) for full details.

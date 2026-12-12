@@ -68,17 +68,45 @@ def _load_json_obligation(path: Path) -> Obligation:
     return model
 
 
-def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
-    """Load I4 Obligations from source files (.bpl/.dfy/.st/.rs/.c/.smt2), JSON, or CAS IDs."""
+def _load_obligations_bundle(
+    targets: list[str],
+    state: Path,
+    *,
+    smt2_session: bool = True,
+    persist_context: bool = False,
+) -> tuple[list[Obligation], dict[str, str]]:
+    """Load I4 Obligations (and any raw SMT-LIB2 scripts) from files, JSON, or CAS IDs."""
     obligations: list[Obligation] = []
+    raw_scripts: dict[str, str] = {}
     store: ContentStore | None = None
+
+    def get_store() -> ContentStore:
+        nonlocal store
+        if store is None:
+            store = ContentStore(_store_dir(state))
+        return store
+
+    def absorb(imp: ImportResult, source_path: Path) -> None:
+        for d in imp.diagnostics:
+            err.print(
+                f"[red]I7 {d.kind} diagnostic[/red] {source_path}:{d.loc.line}: {d.native_message}"
+            )
+        if not imp.ok:
+            raise typer.Exit(code=1)
+        if persist_context:
+            s = get_store()
+            for proc in imp.procedures.values():
+                s.put_artifact(proc.program)
+                s.put_artifact(proc.spec)
+        obligations.extend(imp.obligations)
+        from ..adapters.smt.session import collect_raw_scripts
+
+        raw_scripts.update(collect_raw_scripts(imp))
 
     for target in targets:
         if target.startswith("uvil:"):
-            if store is None:
-                store = ContentStore(_store_dir(state))
             try:
-                model = store.get_artifact(target)
+                model = get_store().get_artifact(target)
             except Exception as e:
                 err.print(f"[red]error[/red] {target}: {e}")
                 raise typer.Exit(code=1) from e
@@ -116,21 +144,31 @@ def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
                 err.print(f"[red]error[/red] {path}: {e}")
                 raise typer.Exit(code=1) from e
             sliced, _dropped = subset_slice(boogie)
-            imported: ImportResult = import_module(sliced, filename=path.name)
+            absorb(import_module(sliced, filename=path.name), path)
         elif ext == ".bpl":
-            imported = import_module(path.read_text(encoding="utf-8"), filename=path.name)
+            absorb(import_module(path.read_text(encoding="utf-8"), filename=path.name), path)
         elif ext == ".st":
             from ..adapters.strata.importer import import_strata
 
-            imported = import_strata(path.read_text(encoding="utf-8"), filename=path.name)
+            absorb(import_strata(path.read_text(encoding="utf-8"), filename=path.name), path)
         elif ext == ".rs":
             from ..adapters.verus.importer import import_verus
 
-            imported = import_verus(path.read_text(encoding="utf-8"), filename=path.name)
+            absorb(import_verus(path.read_text(encoding="utf-8"), filename=path.name), path)
         elif ext == ".smt2":
-            from ..adapters.smt.import_smt2 import import_smt2
+            if smt2_session:
+                from ..adapters.smt.session import import_smt2_session
 
-            imported = import_smt2(path.read_text(encoding="utf-8"), filename=path.name)
+                absorb(
+                    import_smt2_session(
+                        path.read_text(encoding="utf-8"), filename=path.name, allow_raw=True
+                    ),
+                    path,
+                )
+            else:
+                from ..adapters.smt.import_smt2 import import_smt2
+
+                absorb(import_smt2(path.read_text(encoding="utf-8"), filename=path.name), path)
         elif ext == ".c":
             from ..adapters.esbmc.import_c import import_c
 
@@ -141,20 +179,18 @@ def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
                 )
             if not c_imported.ok:
                 raise typer.Exit(code=1)
+            if persist_context:
+                s = get_store()
+                for harness in c_imported.harnesses:
+                    s.put_artifact(harness.program)
+                    s.put_artifact(harness.spec)
             obligations.extend(c_imported.obligations)
-            continue
         else:
             err.print(
                 f"[red]error[/red] unsupported input format {path.suffix!r} for {path} "
                 "(expected .bpl, .dfy, .st, .rs, .c, .smt2, .json, or uvil:obligation@...)"
             )
             raise typer.Exit(code=1)
-
-        for d in imported.diagnostics:
-            err.print(f"[red]I7 {d.kind} diagnostic[/red] {path}:{d.loc.line}: {d.native_message}")
-        if not imported.ok:
-            raise typer.Exit(code=1)
-        obligations.extend(imported.obligations)
 
     if not obligations:
         err.print("[red]error[/red] no obligations found in input")
@@ -165,6 +201,12 @@ def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
         except ValueError as e:
             err.print(f"[red]error[/red] {e}")
             raise typer.Exit(code=1) from e
+    return obligations, raw_scripts
+
+
+def _load_obligations(targets: list[str], state: Path) -> list[Obligation]:
+    """Load I4 Obligations from source files (.bpl/.dfy/.st/.rs/.c/.smt2), JSON, or CAS IDs."""
+    obligations, _raw = _load_obligations_bundle(targets, state, smt2_session=False)
     return obligations
 
 

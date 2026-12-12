@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native MCP server, local HTTP JSON API & `UvilService`**: Added zero-dependency `uvil mcp` (JSON-RPC 2.0 stdio server + `--print-config`), `uvil serve` (loopback HTTP JSON daemon), `uvil doctor` (toolchain diagnostics), `examples/mcp_agent_demo.py`, and `--json` support across `check`, `check-lean`, `check-isabelle`, `check-esbmc`, `attest`, `import-smt2`, `import-vc`, and `verify`.
+- **Project & CI integration (`uvil.toml`, `uvil verify`, SARIF 2.1.0)**: Added project discovery with `uvil init --project`, `Cargo.toml` Verus filtering, `compile_commands.json` C flag extraction, git `--changed` / `--git-ref` incremental verification, and `--sarif` output.
+- **Multi-query SMT-LIB2 session slicing & real verifier VC extraction**: Added `uvil.adapters.smt.session.import_smt2_session`, `model:smtlib2-raw.v1` SHA-256-pinned passthrough for non-core theories, `DafnyFrontend.extract_vcs` (`/proverLog`), and `uvil import-vc` drivers for Dafny, Verus, ESBMC, Boogie, and `.smt2` logs.
+- **Independent SMT proof certificates & Lean escalation**: Added cvc5 Alethe + pinned Carcara verification (`uvil attest` offline replay), in-process Z3 proof structural audit (`--proofs`), and `--escalate-lean` to automatically upgrade discharged core-AST obligations to Lean 4 kernel + BEq proofs.
 - **Multi-format CLI dispatch & direct SMT-LIB2 ingestion**: `uvil check`, `check-lean`, and `check-isabelle` now accept `.bpl`, `.dfy`, `.st`, `.rs`, `.c`, `.smt2`, envelope/raw `.json` artifacts, and `uvil:obligation@...` CAS IDs directly (plus `uvil import-smt2`).
 - **Load-bearing `encode_lia` wiring**: Integer LIA subterms in `adapters/lean/encode.py` and `adapters/smt/encode.py` now route through `uvil.translate.encode_lia` (the Python mirror of `lean/UVIL/Core.lean`).
 

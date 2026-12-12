@@ -27,6 +27,10 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .._common import ImportResult
 
 # Recorded at install time per docs/decisions/0002-tool-pinning.md.
 # Install: dotnet tool install --global Dafny --version <PIN>
@@ -138,6 +142,43 @@ class DafnyFrontend:
                     proc.stderr.strip() or proc.stdout.strip() or "no Boogie printed"
                 )
             return out.read_text(encoding="utf-8")
+
+    def dump_prover_log(self, dfy_path: Path) -> str:
+        """Run pinned Dafny with `/proverLog` and return the raw SMT-LIB2 VC dump.
+
+        Dafny returns non-zero when a Dafny assertion is refuted even after writing
+        the complete prover log, so we treat an existing non-empty log file as a
+        successful VC extraction.
+        """
+        if not self.available():
+            raise DafnyNotInstalled(self.executable)
+        self.version()
+        with tempfile.TemporaryDirectory(prefix="uvil-dafny-smt2-") as tmp:
+            out = Path(tmp) / "prover.smt2"
+            proc = subprocess.run(
+                [
+                    self.executable,
+                    "/compile:0",
+                    f"/proverLog:{out}",
+                    str(dfy_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            if out.exists() and out.stat().st_size > 0:
+                return out.read_text(encoding="utf-8")
+            raise DafnyTranslateError(
+                proc.stderr.strip() or proc.stdout.strip() or "no SMT-LIB2 prover log emitted"
+            )
+
+    def extract_vcs(self, dfy_path: Path, *, allow_raw: bool = True) -> ImportResult:
+        """Extract all Dafny VCs via `/proverLog` and ingest via `import_smt2_session`."""
+        from ..smt.session import import_smt2_session
+
+        smt2_text = self.dump_prover_log(dfy_path)
+        return import_smt2_session(smt2_text, filename=dfy_path.name, allow_raw=allow_raw)
 
 
 def subset_slice(boogie_text: str) -> tuple[str, int]:

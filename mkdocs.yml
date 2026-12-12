@@ -53,6 +53,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - AI Agents & Project Workflows: mcp-and-project.md
   - Architecture: architecture.md
   - Examples: examples.md
   - Design Spec: draft.md

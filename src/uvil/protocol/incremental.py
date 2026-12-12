@@ -32,10 +32,12 @@ fresh ones (`record()` is unchanged).
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from ..adapters.smt.encode import OpaqueTermError
 from ..adapters.smt.roundtrip import roundtrip_validate
+from ..adapters.smt.session import is_raw_smt2_obligation
 from ..artifacts import Run, Translation, Verdict, artifact_id, sha256_hex
 from ..artifacts.obligation import Obligation
 from ..artifacts.run import ToolDescriptor
@@ -85,6 +87,9 @@ def check_incremental(
     timeout_ms: int | None = None,
     discipline: str = "none",
     incremental_since: int | None = None,
+    *,
+    raw_scripts: Mapping[str, str] | None = None,
+    produce_proofs: bool = False,
 ) -> IncrementalResult:
     """Check obligations with verdict reuse: hits skip the solver, misses solve."""
     if discipline not in ("none", "roundtrip"):
@@ -122,6 +127,23 @@ def check_incremental(
         for obl, hit in zip(obligations, is_hit, strict=True):
             if not hit:
                 continue
+            if is_raw_smt2_obligation(obl):
+                hit_translations.append(
+                    Translation(
+                        source_artifact=artifact_id(obl),
+                        target_artifact=f"smt-lib2-raw:{obl.sequent.goal.args[1]}",
+                        source_kind="obligation",
+                        target_kind="smt-lib2-assertions",
+                        soundness_discipline="lossy",
+                        residuals=Residuals(
+                            dropped_fragments=[
+                                "raw SMT-LIB2 passthrough bypasses core-AST roundtrip"
+                            ]
+                        ),
+                        notes="raw SMT-LIB2 passthrough (non-core theories)",
+                    )
+                )
+                continue
             try:
                 hit_translations.append(roundtrip_validate(obl).translation)
             except (OpaqueTermError, ValueError) as e:
@@ -138,7 +160,15 @@ def check_incremental(
                 )
 
     if misses:
-        fresh = check(misses, backend=backend, timeout_ms=timeout_ms, discipline=discipline)
+        fresh = check(
+            misses,
+            backend=backend,
+            timeout_ms=timeout_ms,
+            discipline=discipline,
+            store=store,
+            raw_scripts=raw_scripts,
+            produce_proofs=produce_proofs,
+        )
         fresh_run = fresh.run
         assert fresh_run is not None
         fresh_config = fresh_run.config
@@ -146,6 +176,8 @@ def check_incremental(
         fresh = CheckResult()
         fresh_run = None
         fresh_config = {"backend": backend, "timeout_ms": timeout_ms, "discipline": discipline}
+        if produce_proofs:
+            fresh_config["proofs"] = True
 
     # Merge strictly in input submission order; hits carry time_ms=None.
     verdicts: list[Verdict] = []
@@ -168,6 +200,7 @@ def check_incremental(
     result = CheckResult(
         obligations=out_obligations,
         source_obligations=list(obligations),
+        proofs=fresh.proofs,
         counterexamples=fresh.counterexamples,
         diagnostics=fresh.diagnostics,
         translations=[*hit_translations, *fresh.translations],

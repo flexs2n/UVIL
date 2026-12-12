@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
 from rich.table import Table
 
 from ..artifacts import artifact_id
+from ..render import to_common_json
 from ..store import ContentStore
 from ._common import (
     _TARGET_HELP,
     DEFAULT_STATE,
     _load_ledger,
     _load_obligations,
+    _load_obligations_bundle,
     _store_dir,
     app,
     console,
@@ -39,10 +42,23 @@ def check(
         "--incremental-since",
         help="With --incremental: treat only ledger entries <= N as known.",
     ),
+    proofs: bool = typer.Option(
+        False,
+        "--proofs",
+        help="Extract solver proof objects (Alethe+Carcara for cvc5; structural audit for Z3).",
+    ),
+    escalate_lean: bool = typer.Option(
+        False,
+        "--escalate-lean",
+        help="Escalate discharged core-AST obligations to Lean 4 kernel + BEq (skip-if-absent).",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
     """Source/obligation input -> SMT check -> verdict table + ledger G1."""
-    obligations = _load_obligations(targets, state)
+    obligations, raw_scripts = _load_obligations_bundle(
+        targets, state, smt2_session=True, persist_context=True
+    )
 
     from ..check.core import check as run_check
     from ..check.core import record
@@ -62,6 +78,8 @@ def check(
             timeout_ms=timeout_ms,
             discipline=discipline,
             incremental_since=incremental_since,
+            raw_scripts=raw_scripts,
+            produce_proofs=proofs,
         )
         incremental_info = dict(checked.merkle)
         incremental_info["reused"] = len(checked.reused)
@@ -69,16 +87,104 @@ def check(
         checked_result = checked.result
     else:
         checked_result = run_check(
-            obligations, backend=backend, timeout_ms=timeout_ms, discipline=discipline
+            obligations,
+            backend=backend,
+            timeout_ms=timeout_ms,
+            discipline=discipline,
+            store=store,
+            raw_scripts=raw_scripts,
+            produce_proofs=proofs,
         )
         record(checked_result, store, ledger)
 
     assert checked_result.run is not None
+    cached = set(checked_result.run.config.get("cached", []))
+    counts: dict[str, int] = {}
+    for v in checked_result.run.verdicts:
+        counts[v.status] = counts.get(v.status, 0) + 1
+
+    lean_escalation: dict[str, object] | None = None
+    if escalate_lean:
+        from ..adapters.lean.backend import LeanNotInstalled
+        from ..adapters.smt.session import is_raw_smt2_obligation
+        from ..check.lean import check_lean as run_lean_check
+        from ..check.lean import record_lean
+
+        discharged_core = [
+            o
+            for o in obligations
+            if not is_raw_smt2_obligation(o)
+            and any(
+                v.obligation_ref == artifact_id(o) and v.status == "discharged"
+                for v in checked_result.run.verdicts
+            )
+        ]
+        if discharged_core:
+            try:
+                lean_res = run_lean_check(discharged_core, check_timeout_s=timeout_s, beq=True)
+                record_lean(lean_res, store, ledger)
+                lean_escalation = {
+                    "skipped": False,
+                    "attested": len(lean_res.proofs),
+                    "proofs": [
+                        {
+                            "artifact_id": artifact_id(p),
+                            "obligation_ref": p.obligation_ref,
+                            "kernel_hash": p.backend.kernel_hash,
+                        }
+                        for p in lean_res.proofs
+                    ],
+                }
+            except LeanNotInstalled as e:
+                lean_escalation = {"skipped": True, "reason": str(e), "attested": 0, "proofs": []}
+        else:
+            lean_escalation = {"skipped": False, "attested": 0, "proofs": []}
+
+    if json_out:
+        entries = ledger.entries()
+        payload: dict[str, object] = {
+            "ok": all(v.status == "discharged" for v in checked_result.run.verdicts),
+            "backend": backend,
+            "run_ref": artifact_id(checked_result.run),
+            "counts": counts,
+            "verdicts": [
+                {
+                    "obligation_ref": v.obligation_ref,
+                    "status": v.status,
+                    "time_ms": v.time_ms,
+                    "cached": v.obligation_ref in cached,
+                }
+                for v in checked_result.run.verdicts
+            ],
+            "counterexamples": [to_common_json(c) for c in checked_result.counterexamples],
+            "diagnostics": [to_common_json(d) for d in checked_result.diagnostics],
+            "proofs": [
+                {
+                    "artifact_id": artifact_id(p),
+                    "obligation_ref": p.obligation_ref,
+                    "backend": p.backend.name,
+                    "format": p.payload.format,
+                    "independent": p.checker.independent,
+                    "kernel_hash": p.backend.kernel_hash,
+                }
+                for p in checked_result.proofs
+            ],
+            "ledger": {
+                "entries": len(entries),
+                "head": entries[-1].entry_hash if entries else None,
+            },
+        }
+        if incremental_info is not None:
+            payload["incremental"] = incremental_info
+        if lean_escalation is not None:
+            payload["lean_escalation"] = lean_escalation
+        typer.echo(json.dumps(payload, sort_keys=True, indent=2))
+        return
+
     table = Table(title=f"verdicts ({backend})")
     table.add_column("obligation")
     table.add_column("status")
     table.add_column("ms")
-    cached = set(checked_result.run.config.get("cached", []))
     for verdict in checked_result.run.verdicts:
         table.add_row(
             verdict.obligation_ref.rsplit(":", 1)[-1][:16]
@@ -94,13 +200,13 @@ def check(
             f"{str(incremental_info['new_root'])[:16]})"
         )
     console.print(table)
-    counts: dict[str, int] = {}
-    for v in checked_result.run.verdicts:
-        counts[v.status] = counts.get(v.status, 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
     decided = any(v.status in ("discharged", "refuted") for v in checked_result.run.verdicts)
     cls = "G1" if decided else "G0"
-    typer.echo(f"run stored; ledger {cls} appended ({summary})")
+    extra = f"; {len(checked_result.proofs)} proof(s)" if checked_result.proofs else ""
+    if lean_escalation is not None:
+        extra += f"; lean_attested={lean_escalation['attested']}"
+    typer.echo(f"run stored; ledger {cls} appended ({summary}{extra})")
 
 
 @app.command("check-lean")
@@ -118,6 +224,7 @@ def check_lean_cmd(
     warm: bool = typer.Option(
         False, "--warm", help="Check through persistent Pantograph sessions (UVIL_PANTOGRAPH)."
     ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
     """Source/obligation input -> Lean twin -> pinned-kernel attestation.
@@ -141,6 +248,9 @@ def check_lean_cmd(
     try:
         result = run_lean_check(obligations, check_timeout_s=timeout_s, beq=beq, warm=warm)
     except LeanNotInstalled as e:
+        if json_out:
+            typer.echo(json.dumps({"ok": False, "skipped": True, "reason": str(e)}, sort_keys=True))
+            raise typer.Exit(code=0) from None
         err.print(f"[yellow]skip[/yellow] Lean is not installed (pin: {PINNED_LEAN}): {e}")
         raise typer.Exit(code=0) from None
     except LeanVersionMismatch as e:
@@ -148,7 +258,8 @@ def check_lean_cmd(
         raise typer.Exit(code=1) from e
     except PantographNotInstalled as e:
         if warm:
-            err.print(f"[yellow]warm pool unavailable[/yellow] {e}; using plain compiles")
+            if not json_out:
+                err.print(f"[yellow]warm pool unavailable[/yellow] {e}; using plain compiles")
             result = run_lean_check(obligations, check_timeout_s=timeout_s, beq=beq, warm=False)
         else:  # pragma: no cover - only raised with warm=True
             raise
@@ -157,6 +268,37 @@ def check_lean_cmd(
     record_lean(result, store, _load_ledger(state))
 
     assert result.run is not None
+    if json_out:
+        typer.echo(
+            json.dumps(
+                {
+                    "ok": len(result.proofs) == len(obligations),
+                    "skipped": False,
+                    "run_ref": artifact_id(result.run),
+                    "verdicts": [
+                        {
+                            "obligation_ref": v.obligation_ref,
+                            "status": v.status,
+                            "time_ms": v.time_ms,
+                        }
+                        for v in result.run.verdicts
+                    ],
+                    "proofs": [
+                        {
+                            "artifact_id": artifact_id(p),
+                            "obligation_ref": p.obligation_ref,
+                            "kernel_hash": p.backend.kernel_hash,
+                        }
+                        for p in result.proofs
+                    ],
+                    "diagnostics": [to_common_json(d) for d in result.diagnostics],
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+        return
+
     by_obligation = {p.obligation_ref: p for p in result.proofs}
     table = Table(title=f"verdicts (lean4 {PINNED_LEAN})")
     table.add_column("obligation")
@@ -202,116 +344,82 @@ def check_lean_cmd(
 def attest(
     target: str = typer.Argument(
         ...,
-        help="A stored proof artifact id, or a .lean/.thy file path to (re-)attest.",
+        help="A stored proof artifact id, or a .lean/.thy/.alethe file path to (re-)attest.",
     ),
     expect_hash: str | None = typer.Option(
         None, "--expect-hash", help="Verify the recomputed kernel hash against this value."
     ),
+    problem: Path | None = typer.Option(
+        None, "--problem", exists=True, readable=True, help="Problem .smt2 file (for .alethe)."
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
-    """Offline kernel attestation replay.
+    """Offline kernel attestation replay (Lean 4, Isabelle/HOL, or Carcara/Alethe)."""
+    from ..adapters.isabelle.backend import IsabelleVersionMismatch
+    from ..adapters.lean.backend import LeanVersionMismatch
+    from ..adapters.smt.alethe import CarcaraVersionMismatch
+    from ..check.attest import replay_proof
 
-    For a stored proof artifact ref: re-runs the pinned kernel (Lean 4 or
-    Isabelle/HOL) on the stored inline proof file and verifies the recorded
-    kernel_hash. For a `.lean` or `.thy` file path: compiles it and prints the
-    computed kernel hash (attach --expect-hash to verify). No UVIL code
-    participates in the verification itself - only the pinned toolchain.
-    """
-    from ..adapters.isabelle.backend import (
-        ISABELLE_VERSION_ID,
-        IsabelleBackend,
-        IsabelleNotInstalled,
-        IsabelleVersionMismatch,
-    )
-    from ..adapters.isabelle.backend import kernel_hash as isabelle_kernel_hash
-    from ..adapters.lean.backend import (
-        TOOLCHAIN_ID,
-        LeanBackend,
-        LeanNotInstalled,
-        LeanVersionMismatch,
-        kernel_hash,
-    )
-    from ..artifacts import Proof
+    try:
+        outcome = replay_proof(
+            target, state=_store_dir(state), expect_hash=expect_hash, problem_path=problem
+        )
+    except (LeanVersionMismatch, IsabelleVersionMismatch, CarcaraVersionMismatch) as e:
+        err.print(f"[red]version mismatch[/red] {e}")
+        raise typer.Exit(code=1) from e
+    except (KeyError, ValueError) as e:
+        err.print(f"[red]error[/red] {e}")
+        raise typer.Exit(code=1) from e
 
-    path = Path(target)
-    inline: str
-    recorded: str | None = None
-    proof_format = "lean-proof-term"
-    if path.exists() and path.suffix in (".lean", ".thy"):
-        inline = path.read_text(encoding="utf-8")
-        if path.suffix == ".lean":
-            if inline.endswith("\n") and not (
-                expect_hash is not None and kernel_hash(inline) == expect_hash
-            ):
-                inline = inline[:-1]
-            proof_format = "lean-proof-term"
+    if outcome.skipped:
+        if json_out:
+            typer.echo(
+                json.dumps(
+                    {
+                        "skipped": True,
+                        "passed": False,
+                        "toolchain": outcome.toolchain_label,
+                        "reason": outcome.skip_reason,
+                    },
+                    sort_keys=True,
+                )
+            )
         else:
-            proof_format = "isabelle-theory"
-    else:
-        store = ContentStore(_store_dir(state))
-        try:
-            model = store.get_artifact(target)
-        except (KeyError, ValueError) as e:
-            err.print(f"[red]error[/red] {e}")
-            raise typer.Exit(code=1) from e
-        if not isinstance(model, Proof):
-            err.print(
-                f"[red]error[/red] attest requires a proof artifact, got {type(model).__name__}"
-            )
-            raise typer.Exit(code=1)
-        if model.payload.inline is None or model.payload.format not in (
-            "lean-proof-term",
-            "isabelle-theory",
-        ):
-            err.print(
-                f"[red]error[/red] only lean-proof-term / isabelle-theory inline payloads are "
-                f"replayable, got format={model.payload.format!r}"
-            )
-            raise typer.Exit(code=1)
-        proof_format = model.payload.format
-        inline = model.payload.inline
-        recorded = model.backend.kernel_hash
+            err.print(f"[yellow]skip[/yellow] {outcome.skip_reason}")
+        raise typer.Exit(code=0)
 
-    if proof_format == "isabelle-theory":
-        try:
-            isa_backend = IsabelleBackend()
-        except IsabelleNotInstalled as e:
-            err.print(f"[yellow]skip[/yellow] {e}")
-            raise typer.Exit(code=0) from None
-        except IsabelleVersionMismatch as e:
-            err.print(f"[red]version mismatch[/red] {e}")
-            raise typer.Exit(code=1) from e
-        exit0, output, _ = isa_backend.replay(inline)
-        computed = isabelle_kernel_hash(inline)
-        toolchain_label = ISABELLE_VERSION_ID
-    else:
-        try:
-            backend = LeanBackend()
-        except LeanNotInstalled as e:
-            err.print(f"[yellow]skip[/yellow] {e}")
-            raise typer.Exit(code=0) from None
-        except LeanVersionMismatch as e:
-            err.print(f"[red]version mismatch[/red] {e}")
-            raise typer.Exit(code=1) from e
-        exit0, output = backend.replay(inline)
-        computed = kernel_hash(inline)
-        toolchain_label = TOOLCHAIN_ID
+    if json_out:
+        typer.echo(
+            json.dumps(
+                {
+                    "skipped": False,
+                    "passed": outcome.passed,
+                    "toolchain": outcome.toolchain_label,
+                    "proof_format": outcome.proof_format,
+                    "kernel_hash": outcome.computed_hash,
+                    "recorded_hash": outcome.recorded_hash,
+                    "expect_hash": outcome.expect_hash,
+                    "checks": [{"name": n, "ok": ok} for n, ok in outcome.checks],
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+        if not outcome.passed:
+            raise typer.Exit(code=1)
+        return
 
-    checks: list[tuple[str, bool]] = [("kernel exit-0", exit0)]
-    if recorded is not None:
-        checks.append(("kernel hash match", computed == recorded))
-    if expect_hash is not None:
-        checks.append(("expected hash match", computed == expect_hash))
-    table = Table(title=f"attestation replay ({toolchain_label})")
+    table = Table(title=f"attestation replay ({outcome.toolchain_label})")
     table.add_column("check")
     table.add_column("result")
-    for name, ok in checks:
+    for name, ok in outcome.checks:
         table.add_row(name, "[green]ok[/green]" if ok else "[red]FAILED[/red]")
-    table.add_row("kernel_hash", computed)
+    table.add_row("kernel_hash", outcome.computed_hash)
     console.print(table)
-    if not all(ok for _, ok in checks):
-        if output:
-            err.print(output)
+    if not outcome.passed:
+        if outcome.output:
+            err.print(outcome.output)
         raise typer.Exit(code=1)
     typer.echo("attestation verified; the pinned kernel accepts this proof file offline")
 
@@ -330,6 +438,7 @@ def check_esbmc_cmd(
             "the documented multi-property mode)."
         ),
     ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
     """C harnesses -> ESBMC (pinned binary) -> I8 run + I6 traces + ledger.
@@ -359,7 +468,7 @@ def check_esbmc_cmd(
         if not imported.ok:
             raise typer.Exit(code=1)
         obligations = imported.obligations
-        if not obligations:
+        if not obligations and not json_out:
             err.print(
                 f"[yellow]note[/yellow] {file}: imported with zero obligations "
                 "(no assertion calls in the subset)"
@@ -372,6 +481,9 @@ def check_esbmc_cmd(
     try:
         result = run_esbmc_check(harnesses, timeout_s=timeout_s, multi_property=multi_property)
     except EsbmcNotInstalled as e:
+        if json_out:
+            typer.echo(json.dumps({"ok": False, "skipped": True, "reason": str(e)}, sort_keys=True))
+            raise typer.Exit(code=0) from None
         err.print(f"[yellow]skip[/yellow] ESBMC is not installed (pin: {PINNED_ESBMC}): {e}")
         raise typer.Exit(code=0) from None
     except EsbmcVersionMismatch as e:
@@ -382,6 +494,30 @@ def check_esbmc_cmd(
     record_esbmc(result, store, _load_ledger(state))
 
     assert result.run is not None
+    if json_out:
+        typer.echo(
+            json.dumps(
+                {
+                    "ok": True,
+                    "skipped": False,
+                    "run_ref": artifact_id(result.run),
+                    "verdicts": [
+                        {
+                            "obligation_ref": v.obligation_ref,
+                            "status": v.status,
+                            "time_ms": v.time_ms,
+                            "note": v.note,
+                        }
+                        for v in result.run.verdicts
+                    ],
+                    "counterexamples": [to_common_json(c) for c in result.counterexamples],
+                    "diagnostics": [to_common_json(d) for d in result.diagnostics],
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+        return
     table = Table(title=f"verdicts (esbmc {PINNED_ESBMC}; model-checking run record)")
     table.add_column("obligation")
     table.add_column("status")
@@ -414,6 +550,7 @@ def check_esbmc_cmd(
 def check_isabelle_cmd(
     targets: list[str] = typer.Argument(..., help=_TARGET_HELP),
     timeout_s: float | None = typer.Option(None, "--timeout-s", help="Per-build budget."),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
     """Source/obligation input -> Isabelle/HOL twin -> pinned-bundle attestation.
@@ -437,6 +574,9 @@ def check_isabelle_cmd(
     try:
         result = run_isabelle_check(obligations, check_timeout_s=timeout_s)
     except IsabelleNotInstalled as e:
+        if json_out:
+            typer.echo(json.dumps({"ok": False, "skipped": True, "reason": str(e)}, sort_keys=True))
+            raise typer.Exit(code=0) from None
         err.print(f"[yellow]skip[/yellow] Isabelle is not installed (pin: {PINNED_ISABELLE}): {e}")
         raise typer.Exit(code=0) from None
     except IsabelleVersionMismatch as e:
@@ -447,6 +587,36 @@ def check_isabelle_cmd(
     record_isabelle(result, store, _load_ledger(state))
 
     assert result.run is not None
+    if json_out:
+        typer.echo(
+            json.dumps(
+                {
+                    "ok": len(result.proofs) == len(obligations),
+                    "skipped": False,
+                    "run_ref": artifact_id(result.run),
+                    "verdicts": [
+                        {
+                            "obligation_ref": v.obligation_ref,
+                            "status": v.status,
+                            "time_ms": v.time_ms,
+                        }
+                        for v in result.run.verdicts
+                    ],
+                    "proofs": [
+                        {
+                            "artifact_id": artifact_id(p),
+                            "obligation_ref": p.obligation_ref,
+                            "kernel_hash": p.backend.kernel_hash,
+                        }
+                        for p in result.proofs
+                    ],
+                    "diagnostics": [to_common_json(d) for d in result.diagnostics],
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+        return
     by_obligation = {p.obligation_ref: p for p in result.proofs}
     table = Table(title=f"verdicts (isabelle-hol {PINNED_ISABELLE})")
     table.add_column("obligation")

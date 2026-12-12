@@ -184,11 +184,22 @@ def import_smt2_cmd(
     files: list[Path] = typer.Argument(
         ..., exists=True, readable=True, help="SMT-LIB v2 query files (.smt2)."
     ),
+    session: bool = typer.Option(
+        False, "--session", help="Slice stateful push/pop/multi-check-sat SMT-LIB2 sessions."
+    ),
+    allow_raw: bool = typer.Option(
+        True,
+        "--allow-raw/--no-allow-raw",
+        help="With --session: wrap non-core-AST VCs as SMTLIB2_RAW_V1 passthrough obligations.",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
     out: Path | None = typer.Option(None, "--out", help="Write artifact JSONs here."),
     state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
 ) -> None:
     """SMT-LIB v2 queries -> I2/I3/I4 artifacts (direct interchange ingestion)."""
     from ..adapters.smt.import_smt2 import import_smt2
+    from ..adapters.smt.session import import_smt2_session
+    from ..render import to_common_json
 
     store = ContentStore(_store_dir(state)) if out is None else None
     counter = 0
@@ -196,23 +207,113 @@ def import_smt2_cmd(
         out.mkdir(parents=True, exist_ok=True)
         counter = sum(1 for _ in out.iterdir())
     any_procedure = False
+    emitted_obls: list[dict[str, str]] = []
+    emitted_diags: list[dict[str, object]] = []
     for file in files:
-        result = import_smt2(file.read_text(encoding="utf-8"), filename=file.name)
+        text = file.read_text(encoding="utf-8")
+        result = (
+            import_smt2_session(text, filename=file.name, allow_raw=allow_raw)
+            if session
+            else import_smt2(text, filename=file.name)
+        )
         for d in result.diagnostics:
-            err.print(f"[red]I7 {d.kind} diagnostic[/red] {file}:{d.loc.line}: {d.native_message}")
+            emitted_diags.append(to_common_json(d))
+            if not json_out:
+                err.print(
+                    f"[red]I7 {d.kind} diagnostic[/red] {file}:{d.loc.line}: {d.native_message}"
+                )
         if not result.procedures and result.diagnostics:
+            if json_out:
+                typer.echo(
+                    json.dumps(
+                        {"ok": False, "obligations": emitted_obls, "diagnostics": emitted_diags},
+                        sort_keys=True,
+                        indent=2,
+                    )
+                )
             raise typer.Exit(code=1)
         any_procedure = any_procedure or bool(result.procedures)
         for proc in result.procedures.values():
-            counter = _emit_models(
-                (proc.program, proc.spec, *proc.obligations),
-                proc.name,
-                store,
-                out,
-                counter,
-            )
+            if json_out and store is not None:
+                store.put_artifact(proc.program)
+                store.put_artifact(proc.spec)
+                for obl in proc.obligations:
+                    emitted_obls.append(
+                        {
+                            "procedure": proc.name,
+                            "obligation_ref": store.put_artifact(obl),
+                            "semantics_model": obl.semantics_model,
+                        }
+                    )
+            else:
+                counter = _emit_models(
+                    (proc.program, proc.spec, *proc.obligations),
+                    proc.name,
+                    store,
+                    out,
+                    counter,
+                )
     if not any_procedure:
         err.print("[red]error[/red] no procedures imported")
+        raise typer.Exit(code=1)
+    if json_out:
+        typer.echo(
+            json.dumps(
+                {
+                    "ok": not emitted_diags,
+                    "obligations": emitted_obls,
+                    "diagnostics": emitted_diags,
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+
+
+@app.command("import-vc")
+def import_vc_cmd(
+    targets: list[Path] = typer.Argument(
+        ..., exists=True, help="Source files or .smt2 VC directories."
+    ),
+    source_format: str = typer.Option(
+        "auto",
+        "--format",
+        help="Input format: auto, smt2, dafny, boogie, verus, or esbmc.",
+    ),
+    allow_raw: bool = typer.Option(
+        True,
+        "--allow-raw/--no-allow-raw",
+        help="Wrap non-core-AST VCs as SMTLIB2_RAW_V1 passthrough obligations.",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON output only."),
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+) -> None:
+    """Extract & ingest solver VCs from Dafny/Boogie/Verus/ESBMC or `.smt2` logs."""
+    from ..service import UvilService
+
+    svc = UvilService(state=_store_dir(state))
+    all_obls: list[dict[str, object]] = []
+    all_diags: list[dict[str, object]] = []
+    ok = True
+    for target in targets:
+        res = svc.import_vc(path=target, source_format=source_format, allow_raw=allow_raw)
+        ok = ok and bool(res["ok"])
+        all_obls.extend(res["obligations"])
+        all_diags.extend(res["diagnostics"])
+        if not json_out:
+            for d in res["diagnostics"]:
+                err.print(f"[red]I7 {d['kind']} diagnostic[/red] {target}: {d['native_message']}")
+            for o in res["obligations"]:
+                typer.echo(f"{o['obligation_ref']}  ({o['procedure']}, {o['semantics_model']})")
+    if json_out:
+        typer.echo(
+            json.dumps(
+                {"ok": ok, "obligations": all_obls, "diagnostics": all_diags},
+                sort_keys=True,
+                indent=2,
+            )
+        )
+    if not all_obls:
         raise typer.Exit(code=1)
 
 

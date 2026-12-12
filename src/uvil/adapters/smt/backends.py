@@ -39,6 +39,7 @@ class SmtVerdict:
     model: str | None
     solver_version: str
     time_ms: int | None
+    proof: str | None = None
 
 
 class SmtProcessError(ValueError):
@@ -79,18 +80,31 @@ class Z3Backend:
             )
         self._z3 = z3
 
-    def run(self, assertions: str, solver_ms: int | None = None) -> SmtVerdict:
+    def run(
+        self,
+        assertions: str,
+        solver_ms: int | None = None,
+        *,
+        produce_proof: bool = False,
+    ) -> SmtVerdict:
         import time
 
         z3 = self._z3
         start = time.perf_counter()
-        solver = z3.Solver()
+        if produce_proof:
+            ctx = z3.Context(proof=True)
+            solver = z3.Solver(ctx=ctx)
+        else:
+            solver = z3.Solver()
         if solver_ms is not None:
             solver.set("timeout", solver_ms)
+        proof_text: str | None = None
         try:
             solver.from_string(assertions)
             result = solver.check()
             model = str(solver.model().sexpr()) if result == z3.sat else None
+            if result == z3.unsat and produce_proof:
+                proof_text = str(solver.proof().sexpr())
             if result == z3.sat:
                 reason = ""
             else:
@@ -111,6 +125,7 @@ class Z3Backend:
             model=model,
             solver_version=z3.get_version_string(),
             time_ms=elapsed_ms,
+            proof=proof_text,
         )
 
 
@@ -149,10 +164,25 @@ class Cvc5Backend:
     def version(self) -> str:
         return self.cvc5_version
 
-    def run(self, script: str, solver_ms: int | None = None) -> SmtVerdict:
+    def run(
+        self,
+        script: str,
+        solver_ms: int | None = None,
+        *,
+        produce_proof: bool = False,
+    ) -> SmtVerdict:
         import time
 
         args = [self.executable, "--produce-models", "--force-logic=ALL"]
+        if produce_proof:
+            args.extend(
+                [
+                    "--produce-proofs",
+                    "--dump-proofs",
+                    "--proof-format-mode=alethe",
+                    "--proof-granularity=theory-rewrite",
+                ]
+            )
         timeout_s: float | None = None
         if solver_ms is not None:
             args.append(f"--tlimit={solver_ms}")
@@ -181,9 +211,11 @@ class Cvc5Backend:
         finally:
             path.unlink(missing_ok=True)
         combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
-        return self._parse_output(combined, elapsed_ms)
+        return self._parse_output(combined, elapsed_ms, produce_proof=produce_proof)
 
-    def _parse_output(self, output: str, elapsed_ms: int) -> SmtVerdict:
+    def _parse_output(
+        self, output: str, elapsed_ms: int, *, produce_proof: bool = False
+    ) -> SmtVerdict:
         lines = [
             ln.strip() for ln in output.splitlines() if ln.strip() and not ln.startswith("cvc5")
         ]
@@ -191,11 +223,17 @@ class Cvc5Backend:
             if line in ("sat", "unsat", "unknown"):
                 status: VerdictStatus = line  # type: ignore[assignment]
                 model = self._extract_model(lines[i + 1 :]) if line == "sat" else None
+                proof: str | None = None
+                if line == "unsat" and produce_proof:
+                    tail = lines[i + 1 :]
+                    if tail:
+                        proof = "\n".join(tail)
                 return SmtVerdict(
                     status=status,
                     model=model,
                     solver_version=self.cvc5_version,
                     time_ms=elapsed_ms,
+                    proof=proof,
                 )
         if "timeout" in output.lower() or "interrupted" in output.lower():
             return SmtVerdict(
@@ -229,10 +267,29 @@ class SmtBackend:
         else:
             raise ValueError(f"unknown backend: {backend!r} (expected 'z3' or 'cvc5')")
 
-    def run(self, obl: Obligation, budget: int | None) -> SmtVerdict:
+    def run(
+        self,
+        obl: Obligation,
+        budget: int | None,
+        *,
+        raw_script: str | None = None,
+        produce_proof: bool = False,
+    ) -> SmtVerdict:
         from .encode import encode_assertions, encode_script
 
+        if raw_script is not None:
+            if self._z3 is not None:
+                return self._z3.run(raw_script, solver_ms=budget, produce_proof=produce_proof)
+            assert self._cvc5 is not None
+            filtered_lines = [
+                ln for ln in raw_script.splitlines() if not ln.lstrip().startswith("(set-option ")
+            ]
+            script = "\n".join(filtered_lines).rstrip() + "\n(check-sat)\n(get-model)\n"
+            return self._cvc5.run(script, solver_ms=budget, produce_proof=produce_proof)
+
         if self._z3 is not None:
-            return self._z3.run(encode_assertions(obl), solver_ms=budget)
+            return self._z3.run(
+                encode_assertions(obl), solver_ms=budget, produce_proof=produce_proof
+            )
         assert self._cvc5 is not None
-        return self._cvc5.run(encode_script(obl), solver_ms=budget)
+        return self._cvc5.run(encode_script(obl), solver_ms=budget, produce_proof=produce_proof)

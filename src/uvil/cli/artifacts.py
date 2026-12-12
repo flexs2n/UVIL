@@ -24,11 +24,26 @@ from ._common import (
 
 
 @app.command()
-def init(state: Path = typer.Option(DEFAULT_STATE, help="State directory.")) -> None:
+def init(
+    project: bool = typer.Option(
+        False, "--project", help="Also create a starter uvil.toml in the current directory."
+    ),
+    state: Path = typer.Option(DEFAULT_STATE, help="State directory."),
+) -> None:
     """Initialize a UVIL workspace (object store + ledger)."""
     ContentStore(_store_dir(state))
     ledger = _load_ledger(state)
     ledger.path.touch(exist_ok=True)
+    if project:
+        from ..project import render_default_uvil_toml
+
+        cfg_path = Path("uvil.toml")
+        if not cfg_path.exists():
+            cfg_path.write_text(
+                render_default_uvil_toml(Path.cwd().name or "uvil-project"),
+                encoding="utf-8",
+            )
+            console.print(f"[green]wrote[/green] {cfg_path.resolve()}")
     console.print(f"[green]initialized[/green] UVIL workspace at {state.resolve()}")
 
 
